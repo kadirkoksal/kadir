@@ -12,8 +12,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <!-- PDF.js for PDF Upload & Annotation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <!-- Jitsi Meet IFrame API -->
-    <script src="https://meet.jit.si/external_api.js"></script>
+    <!-- PeerJS for Live Simultaneous Whiteboard Sync -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -141,10 +141,6 @@
             </button>
             <button id="refBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition" title="Formula Reference (SAT / Calc / Stats)">
                 <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-            </button>
-            <button id="videoToggleBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition" title="Toggle Built-in Video Call">
-                <i data-lucide="video" class="w-3.5 h-3.5"></i>
-                <span class="hidden lg:inline">Video</span>
             </button>
             <button id="downloadPdfBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition" title="Export all pages to PDF">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -288,31 +284,6 @@
                 </div>
             </div>
         </main>
-
-        <!-- Built-in Video Call Panel (Jitsi Meet) -->
-        <aside id="videoPanel" class="hidden w-full md:w-96 h-72 md:h-auto bg-slate-900 border-t md:border-t-0 md:border-l border-slate-700 flex-col shrink-0 z-20">
-            <div class="h-10 px-3 bg-slate-800 flex items-center justify-between text-white shrink-0">
-                <div class="flex items-center gap-2 text-xs font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>Call: <span id="videoRoomLabel" class="font-mono"></span></span>
-                </div>
-                <div class="flex items-center gap-1">
-                    <select id="videoServerSelect" class="bg-slate-700 text-white text-[10px] rounded px-1 py-0.5 focus:outline-none cursor-pointer" title="Switch Video Server">
-                        <option value="https://meet.jit.si/">Jitsi (meet.jit.si)</option>
-                        <option value="https://jitsi.riot.im/">Element (jitsi.riot.im)</option>
-                        <option value="https://meet.ffmuc.net/">FFMUC (no login)</option>
-                    </select>
-                    <button id="startCallBtn" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold">Start</button>
-                    <button id="popOutCallBtn" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-bold" title="Open video call in a new tab">Pop-Out</button>
-                    <button id="closeVideoBtn" class="p-1 rounded hover:bg-slate-700" title="Hide Video Panel">
-                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                    </button>
-                </div>
-            </div>
-            <div id="jitsiContainer" class="flex-1 bg-slate-950 flex items-center justify-center text-slate-400 text-xs text-center p-4">
-                Click <strong class="text-white mx-1">Start / Join</strong> to launch your built-in video call synced to this room code.
-            </div>
-        </aside>
     </div>
 
     <!-- Smart Stamps Popover -->
@@ -438,7 +409,7 @@
                 <h3 class="font-bold text-slate-900">Room Settings</h3>
                 <button id="closeRoomModalBtn" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <p class="text-xs text-slate-500">Share this code or click <strong>Copy Link</strong> so your student joins the same board and video call room.</p>
+            <p class="text-xs text-slate-500">Share this code or click <strong>Copy Link</strong> so your student joins the same board for live simultaneous drawing.</p>
             <input id="roomCodeInput" type="text" maxlength="8" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-center text-lg font-bold tracking-widest uppercase" />
             <div class="flex gap-2">
                 <button id="joinRoomBtn" class="flex-1 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Switch Room</button>
@@ -495,9 +466,9 @@
         const pagesSidebar = document.getElementById('pagesSidebar');
         const pagesSidebarList = document.getElementById('pagesSidebarList');
         const floatingTextInput = document.getElementById('floatingTextInput');
+        const syncDot = document.getElementById('syncDot');
 
         roomCodeDisplay.textContent = roomCode;
-        document.getElementById('videoRoomLabel').textContent = roomCode;
 
         // --- App State ---
         let pages = [];
@@ -803,6 +774,7 @@
                 page.redoStack = [];
                 drawStrokeToContext(mainCtx, currentStroke);
                 previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                broadcast({ type: 'stroke', pageIndex: currentPageIndex, stroke: currentStroke });
                 currentStroke = null;
             }
         }
@@ -821,6 +793,7 @@
                 };
                 pages[currentPageIndex].strokes.push(s);
                 drawStrokeToContext(mainCtx, s);
+                broadcast({ type: 'stroke', pageIndex: currentPageIndex, stroke: s });
                 floatingTextInput.classList.add('hidden');
             } else if (e.key === 'Escape') {
                 floatingTextInput.classList.add('hidden');
@@ -884,7 +857,22 @@
             if (p.strokes.length) {
                 p.redoStack.push(p.strokes.pop());
                 renderCurrentPage();
+                broadcast({ type: 'syncState', pages, currentPageIndex });
             }
+        });
+        document.getElementById('redoBtn').addEventListener('click', () => {
+            const p = pages[currentPageIndex];
+            if (p.redoStack.length) {
+                p.strokes.push(p.redoStack.pop());
+                renderCurrentPage();
+                broadcast({ type: 'syncState', pages, currentPageIndex });
+            }
+        });
+        document.getElementById('clearPageBtn').addEventListener('click', () => {
+            pages[currentPageIndex].strokes = [];
+            pages[currentPageIndex].redoStack = [];
+            renderCurrentPage();
+            broadcast({ type: 'clearPage', pageIndex: currentPageIndex });
         });
         document.getElementById('redoBtn').addEventListener('click', () => {
             const p = pages[currentPageIndex];
@@ -1098,7 +1086,7 @@
         document.getElementById('closeRoomModalBtn').addEventListener('click', () => { roomModal.classList.add('hidden'); roomModal.classList.remove('flex'); });
         document.getElementById('joinRoomBtn').addEventListener('click', () => {
             const val = document.getElementById('roomCodeInput').value.trim().toUpperCase();
-            if (val) { roomCode = val; roomCodeDisplay.textContent = roomCode; document.getElementById('videoRoomLabel').textContent = roomCode; }
+            if (val) { roomCode = val; roomCodeDisplay.textContent = roomCode; connectRoomSync(); }
             roomModal.classList.add('hidden'); roomModal.classList.remove('flex');
             showToast('Switched to room ' + roomCode);
         });
@@ -1106,76 +1094,90 @@
             roomCode = generateRoomCode();
             roomCodeDisplay.textContent = roomCode;
             document.getElementById('roomCodeInput').value = roomCode;
-            document.getElementById('videoRoomLabel').textContent = roomCode;
+            connectRoomSync();
             showToast('New room: ' + roomCode);
         });
+        // --- Real-Time Simultaneous Whiteboard Sync (PeerJS) ---
+        let peer = null;
+        let connections = [];
 
-        // --- SAT Practice Timer ---
-        let timerSeconds = 2100;
-        let timerInterval = null;
-        const timerDisplay = document.getElementById('timerDisplay');
-        function updateTimerDisplay() {
-            const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
-            const s = String(timerSeconds % 60).padStart(2, '0');
-            timerDisplay.textContent = `${m}:${s}`;
-        }
-        document.getElementById('timerPresetSelect').addEventListener('change', (e) => {
-            clearInterval(timerInterval); timerInterval = null;
-            timerSeconds = parseInt(e.target.value, 10);
-            document.getElementById('timerToggleBtn').textContent = 'Start';
-            updateTimerDisplay();
-        });
-        document.getElementById('timerResetBtn').addEventListener('click', () => {
-            clearInterval(timerInterval); timerInterval = null;
-            timerSeconds = parseInt(document.getElementById('timerPresetSelect').value, 10);
-            document.getElementById('timerToggleBtn').textContent = 'Start';
-            updateTimerDisplay();
-        });
-        document.getElementById('timerToggleBtn').addEventListener('click', (e) => {
-            if (timerInterval) {
-                clearInterval(timerInterval); timerInterval = null; e.target.textContent = 'Start';
-            } else {
-                e.target.textContent = 'Pause';
-                timerInterval = setInterval(() => {
-                    if (timerSeconds > 0) { timerSeconds--; updateTimerDisplay(); }
-                    else { clearInterval(timerInterval); timerInterval = null; e.target.textContent = 'Start'; showToast("Time's up!"); }
-                }, 1000);
-            }
-        });
-
-        // --- Built-in Video Call (Multi-server Jitsi Iframe) ---
-        const videoPanel = document.getElementById('videoPanel');
-        const videoServerSelect = document.getElementById('videoServerSelect');
-        let jitsiApi = null;
-
-        function getVideoCallUrl() {
-            const base = videoServerSelect.value || 'https://meet.jit.si/';
-            return `${base}KadirStudio_${roomCode}#config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+        function setSyncStatus(connected) {
+            if (!syncDot) return;
+            syncDot.className = 'w-2 h-2 rounded-full ' + (connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400');
+            syncDot.title = connected ? 'Live synced with partner' : 'Waiting for partner to join...';
         }
 
-        document.getElementById('videoToggleBtn').addEventListener('click', () => {
-            videoPanel.classList.toggle('hidden'); videoPanel.classList.toggle('flex');
-            setTimeout(resizeCanvasFrame, 50);
-        });
-        document.getElementById('closeVideoBtn').addEventListener('click', () => {
-            videoPanel.classList.add('hidden'); videoPanel.classList.remove('flex');
-            setTimeout(resizeCanvasFrame, 50);
-        });
-        document.getElementById('startCallBtn').addEventListener('click', () => {
-            const container = document.getElementById('jitsiContainer');
-            const url = getVideoCallUrl();
-            container.innerHTML = `<iframe src="${url}" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" allowfullscreen class="w-full h-full border-0 bg-black"></iframe>`;
-            showToast('Video call started');
-        });
-        document.getElementById('popOutCallBtn').addEventListener('click', () => {
-            window.open(getVideoCallUrl(), '_blank', 'noopener');
-        });
-        videoServerSelect.addEventListener('change', () => {
-            const container = document.getElementById('jitsiContainer');
-            if (container.querySelector('iframe')) {
-                container.innerHTML = `<iframe src="${getVideoCallUrl()}" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" allowfullscreen class="w-full h-full border-0 bg-black"></iframe>`;
+        function broadcast(msg) {
+            connections.forEach(conn => {
+                if (conn && conn.open) {
+                    try { conn.send(msg); } catch (e) {}
+                }
+            });
+        }
+
+        function handleIncomingSync(data, fromConn) {
+            if (!data || !data.type) return;
+            if (data.type === 'requestState') {
+                if (fromConn && fromConn.open) {
+                    fromConn.send({ type: 'syncState', pages, currentPageIndex });
+                }
+            } else if (data.type === 'syncState' && Array.isArray(data.pages) && data.pages.length) {
+                pages = data.pages;
+                currentPageIndex = Math.min(Math.max(0, data.currentPageIndex || 0), pages.length - 1);
+                resizeCanvasFrame();
+            } else if (data.type === 'stroke' && data.stroke) {
+                const idx = typeof data.pageIndex === 'number' ? data.pageIndex : currentPageIndex;
+                if (pages[idx]) {
+                    pages[idx].strokes.push(data.stroke);
+                    if (idx === currentPageIndex) drawStrokeToContext(mainCtx, data.stroke);
+                }
+            } else if (data.type === 'clearPage') {
+                const idx = typeof data.pageIndex === 'number' ? data.pageIndex : currentPageIndex;
+                if (pages[idx]) {
+                    pages[idx].strokes = [];
+                    pages[idx].redoStack = [];
+                    if (idx === currentPageIndex) renderCurrentPage();
+                }
             }
-        });
+        }
+
+        function attachConnection(conn) {
+            connections.push(conn);
+            conn.on('open', () => {
+                setSyncStatus(true);
+                showToast('Student/Partner connected live!');
+            });
+            conn.on('data', (data) => handleIncomingSync(data, conn));
+            conn.on('close', () => {
+                connections = connections.filter(c => c !== conn);
+                if (!connections.length) setSyncStatus(false);
+            });
+        }
+
+        function connectRoomSync() {
+            if (typeof Peer === 'undefined') return;
+            if (peer) { try { peer.destroy(); } catch (e) {} }
+            connections = [];
+            setSyncStatus(false);
+
+            const hostId = `kadir-studio-room-${roomCode}`;
+            // First person in the room becomes the host; second connects automatically
+            peer = new Peer(hostId);
+            peer.on('open', () => {
+                peer.on('connection', (conn) => attachConnection(conn));
+            });
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id') {
+                    // Room already hosted -> join as peer
+                    peer = new Peer();
+                    peer.on('open', () => {
+                        const conn = peer.connect(hostId, { reliable: true });
+                        attachConnection(conn);
+                        conn.on('open', () => conn.send({ type: 'requestState' }));
+                    });
+                }
+            });
+        }
 
         // --- Calculator Drawer (TI-84 & Desmos) ---
         const calcDrawer = document.getElementById('calcDrawer');
@@ -1305,7 +1307,7 @@
                         <button class="del-lesson px-2 py-1 rounded bg-red-50 text-red-600 font-semibold">&times;</button>
                     </div>`;
                 div.querySelector('.join-lesson').addEventListener('click', () => {
-                    roomCode = l.room; roomCodeDisplay.textContent = roomCode; document.getElementById('videoRoomLabel').textContent = roomCode;
+                    roomCode = l.room; roomCodeDisplay.textContent = roomCode; connectRoomSync();
                     calendarModal.classList.add('hidden'); calendarModal.classList.remove('flex');
                     showToast('Joined ' + l.student + "'s session");
                 });
@@ -1402,14 +1404,6 @@
                 console.error(err);
             }
 
-            // Disconnect current video call cleanly
-            if (jitsiApi) {
-                try { jitsiApi.dispose(); } catch (e) {}
-                jitsiApi = null;
-                document.getElementById('jitsiContainer').innerHTML =
-                    'Click <strong class="text-white mx-1">Start / Join</strong> to launch your built-in video call synced to this room code.';
-            }
-
             // Move to the next scheduled lesson (or start a fresh room)
             const nextLesson = currentIdx >= 0 && currentIdx + 1 < lessons.length
                 ? lessons[currentIdx + 1]
@@ -1430,7 +1424,7 @@
             }
 
             roomCodeDisplay.textContent = roomCode;
-            document.getElementById('videoRoomLabel').textContent = roomCode;
+            connectRoomSync();
             currentPageIndex = 0;
             resizeCanvasFrame();
         });
@@ -1438,6 +1432,7 @@
         // --- Init ---
         lucide.createIcons();
         resizeCanvasFrame();
+        connectRoomSync();
     </script>
 </body>
 </html>
