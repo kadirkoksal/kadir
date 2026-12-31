@@ -142,6 +142,10 @@
             <button id="refBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition" title="Formula Reference (SAT / Calc / Stats)">
                 <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
             </button>
+            <button id="videoCallToggleBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition shrink-0" title="Toggle Embedded Video Call Panel">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                <span class="hidden xl:inline">Video</span>
+            </button>
             <button id="downloadPdfBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition" title="Export all pages to PDF">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">PDF</span>
@@ -288,6 +292,48 @@
                 </div>
             </div>
         </main>
+
+        <!-- Embedded Video Call Side Panel -->
+        <aside id="videoPanel" class="hidden w-full md:w-[340px] lg:w-[380px] h-72 md:h-auto bg-slate-900 border-t md:border-t-0 md:border-l border-slate-700 flex-col shrink-0 z-20">
+            <div class="h-11 px-3 bg-slate-800 border-b border-slate-700 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                    <select id="jitsiServerSelect" class="bg-slate-700 text-white text-[10px] font-semibold rounded px-1.5 py-1 focus:outline-none cursor-pointer" title="Switch Video Server">
+                        <option value="https://jitsi.riot.im" selected>Element / Riot</option>
+                        <option value="https://meet.jit.si">meet.jit.si</option>
+                        <option value="https://meet.ffmuc.net">FFMUC (no login)</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="startCallBtn" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition">Start</button>
+                    <button id="closeVideoPanelBtn" class="p-1 rounded hover:bg-slate-700 text-slate-300 transition" title="Hide Video Panel">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="jitsiContainer" class="flex-1 w-full bg-slate-950 flex items-center justify-center text-slate-400 text-xs text-center p-4">
+                Click <strong class="text-white mx-1">Start</strong> to join room video call.
+            </div>
+        </aside>
+
+        <!-- Docked Right-Side Calculator Panel (TI-84 / Desmos) -->
+        <aside id="calcDrawer" class="hidden w-full md:w-[360px] lg:w-[400px] h-80 md:h-auto bg-white border-t md:border-t-0 md:border-l border-slate-200 flex-col shrink-0 z-20">
+            <div class="h-11 px-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-1.5 text-xs font-bold">
+                    <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+                    <span>Calculator</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button data-calc-tab="ti84" class="calc-tab px-2 py-0.5 rounded bg-white text-slate-900 text-[10px] font-bold">TI-84</button>
+                    <button data-calc-tab="desmos" class="calc-tab px-2 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold">Desmos</button>
+                    <button id="closeCalcBtn" class="p-1 rounded hover:bg-slate-700 ml-1" title="Hide Calculator"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+            </div>
+            <div class="flex-1 relative bg-slate-50">
+                <iframe id="ti84Frame" src="https://ti84hub.com?embed=true" class="w-full h-full border-0"></iframe>
+                <iframe id="desmosFrame" src="https://www.desmos.com/calculator" class="hidden w-full h-full border-0"></iframe>
+            </div>
+        </aside>
     </div>
 
     <!-- Smart Stamps Popover -->
@@ -295,25 +341,6 @@
         <button data-stamp="supplyDemand" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Supply &amp; Demand</button>
         <button data-stamp="bellCurve" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Normal Bell Curve</button>
         <button data-stamp="unitCircle" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Unit Circle</button>
-    </div>
-
-    <!-- Floating Draggable TI-84 + Desmos Calculator -->
-    <div id="calcDrawer" class="hidden fixed top-20 right-6 w-[360px] h-[540px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex-col z-40 overflow-hidden">
-        <div id="calcDragHandle" class="h-10 px-3 bg-slate-900 text-white flex items-center justify-between cursor-move shrink-0">
-            <div class="flex items-center gap-1.5 text-xs font-bold">
-                <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
-                <span>Graphing Calculator</span>
-            </div>
-            <div class="flex items-center gap-1">
-                <button data-calc-tab="ti84" class="calc-tab px-2 py-0.5 rounded bg-white text-slate-900 text-[10px] font-bold">TI-84</button>
-                <button data-calc-tab="desmos" class="calc-tab px-2 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold">Desmos</button>
-                <button id="closeCalcBtn" class="p-1 rounded hover:bg-slate-700 ml-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-            </div>
-        </div>
-        <div class="flex-1 relative bg-slate-50">
-            <iframe id="ti84Frame" src="https://ti84hub.com?embed=true" class="w-full h-full border-0"></iframe>
-            <iframe id="desmosFrame" src="https://www.desmos.com/calculator" class="hidden w-full h-full border-0"></iframe>
-        </div>
     </div>
 
     <!-- Media Repository Drawer -->
@@ -1241,13 +1268,15 @@
             });
         }
 
-        // --- Calculator Drawer (TI-84 & Desmos) ---
+        // --- Calculator Drawer (TI-84 & Desmos, Docked Right Panel) ---
         const calcDrawer = document.getElementById('calcDrawer');
         document.getElementById('calcBtn').addEventListener('click', () => {
             calcDrawer.classList.toggle('hidden'); calcDrawer.classList.toggle('flex');
+            setTimeout(resizeCanvasFrame, 60);
         });
         document.getElementById('closeCalcBtn').addEventListener('click', () => {
             calcDrawer.classList.add('hidden'); calcDrawer.classList.remove('flex');
+            setTimeout(resizeCanvasFrame, 60);
         });
         document.querySelectorAll('.calc-tab').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1261,20 +1290,6 @@
                 });
             });
         });
-        // Drag calculator
-        const calcHandle = document.getElementById('calcDragHandle');
-        let draggingCalc = false, cx = 0, cy = 0;
-        calcHandle.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('button')) return;
-            draggingCalc = true; cx = e.clientX - calcDrawer.offsetLeft; cy = e.clientY - calcDrawer.offsetTop;
-        });
-        window.addEventListener('pointermove', (e) => {
-            if (!draggingCalc) return;
-            calcDrawer.style.left = (e.clientX - cx) + 'px';
-            calcDrawer.style.top = (e.clientY - cy) + 'px';
-            calcDrawer.style.right = 'auto';
-        });
-        window.addEventListener('pointerup', () => draggingCalc = false);
 
         // --- Media Repository & Video Overlay ---
         const mediaDrawer = document.getElementById('mediaDrawer');
@@ -1330,6 +1345,47 @@
         const refModal = document.getElementById('refModal');
         document.getElementById('refBtn').addEventListener('click', () => { refModal.classList.remove('hidden'); refModal.classList.add('flex'); });
         document.getElementById('closeRefBtn').addEventListener('click', () => { refModal.classList.add('hidden'); refModal.classList.remove('flex'); });
+
+        // --- Embedded Video Call (Multi-Server Jitsi Iframe) ---
+        const videoPanel = document.getElementById('videoPanel');
+        const jitsiContainer = document.getElementById('jitsiContainer');
+        const jitsiServerSelect = document.getElementById('jitsiServerSelect');
+        let callActive = false;
+
+        function getVideoRoomUrl() {
+            const server = jitsiServerSelect.value.replace(/\/$/, '');
+            const slug = `KadirTutorStudio_${roomCode}`;
+            return `${server}/${slug}#config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+        }
+
+        function startEmbeddedCall() {
+            const url = getVideoRoomUrl();
+            jitsiContainer.innerHTML = `<iframe src="${url}" allow="camera; microphone; fullscreen; display-capture; autoplay" allowfullscreen class="w-full h-full border-0"></iframe>`;
+            callActive = true;
+            document.getElementById('startCallBtn').textContent = 'Reload';
+            showToast('Video call started for room ' + roomCode);
+        }
+
+        function stopEmbeddedCall() {
+            jitsiContainer.innerHTML = 'Click <strong class="text-white mx-1">Start</strong> to join room video call.';
+            callActive = false;
+            document.getElementById('startCallBtn').textContent = 'Start';
+        }
+
+        document.getElementById('videoCallToggleBtn').addEventListener('click', () => {
+            videoPanel.classList.toggle('hidden');
+            videoPanel.classList.toggle('flex');
+            setTimeout(resizeCanvasFrame, 60);
+        });
+        document.getElementById('closeVideoPanelBtn').addEventListener('click', () => {
+            videoPanel.classList.add('hidden');
+            videoPanel.classList.remove('flex');
+            setTimeout(resizeCanvasFrame, 60);
+        });
+        document.getElementById('startCallBtn').addEventListener('click', startEmbeddedCall);
+        jitsiServerSelect.addEventListener('change', () => {
+            if (callActive) startEmbeddedCall();
+        });
 
         const calendarModal = document.getElementById('calendarModal');
         const lessonList = document.getElementById('lessonList');
@@ -1487,6 +1543,7 @@
 
             roomCodeDisplay.textContent = roomCode;
             connectRoomSync();
+            if (callActive) stopEmbeddedCall();
             currentPageIndex = 0;
             resizeCanvasFrame();
         });
@@ -1495,6 +1552,12 @@
         lucide.createIcons();
         resizeCanvasFrame();
         connectRoomSync();
+        if (urlParams.get('room')) {
+            videoPanel.classList.remove('hidden');
+            videoPanel.classList.add('flex');
+            startEmbeddedCall();
+            setTimeout(resizeCanvasFrame, 80);
+        }
     </script>
 </body>
 </html>
