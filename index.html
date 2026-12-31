@@ -270,6 +270,10 @@
                     <button id="stylusOnlyBtn" class="px-2 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0" title="S Pen / Stylus Only Mode (Palm Rejection)">
                         S Pen
                     </button>
+                    <!-- Handwriting Beautifier / Stabilizer -->
+                    <button id="beautifyBtn" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition shrink-0" title="Beautify Handwriting (Smooth & Stabilize)">
+                        Smooth
+                    </button>
 
                     <!-- Undo / Redo / Clear -->
                     <button id="undoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Undo">
@@ -478,6 +482,7 @@
         let currentColor = '#1e3a8a';
         let strokeWidth = 3;
         let stylusOnly = false;
+        let beautifyHandwriting = true;
         let zoomMode = 'fit'; // 'fit' or numeric scale
         let currentScale = 1;
         let isDrawing = false;
@@ -756,7 +761,19 @@
 
             previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
             if (currentStroke.points) {
-                currentStroke.points.push(pt);
+                if (beautifyHandwriting && currentStroke.points.length > 0) {
+                    // Real-time stabilization: blend new point with previous to reduce hand jitter
+                    const prev = currentStroke.points[currentStroke.points.length - 1];
+                    const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+                    if (dist < 1.5) return; // Ignore micro-tremors
+                    const smoothed = {
+                        x: prev.x * 0.35 + pt.x * 0.65,
+                        y: prev.y * 0.35 + pt.y * 0.65
+                    };
+                    currentStroke.points.push(smoothed);
+                } else {
+                    currentStroke.points.push(pt);
+                }
                 drawStrokeToContext(previewCtx, currentStroke);
             } else {
                 currentStroke.x2 = pt.x;
@@ -765,10 +782,27 @@
             }
         });
 
+        function smoothPointsChaikin(pts) {
+            if (!pts || pts.length < 3) return pts;
+            const out = [pts[0]];
+            for (let i = 0; i < pts.length - 1; i++) {
+                const p0 = pts[i];
+                const p1 = pts[i + 1];
+                out.push({ x: p0.x * 0.75 + p1.x * 0.25, y: p0.y * 0.75 + p1.y * 0.25 });
+                out.push({ x: p0.x * 0.25 + p1.x * 0.75, y: p0.y * 0.25 + p1.y * 0.75 });
+            }
+            out.push(pts[pts.length - 1]);
+            return out;
+        }
+
         function finishStroke() {
             if (!isDrawing) return;
             isDrawing = false;
             if (currentStroke) {
+                if (beautifyHandwriting && currentStroke.points && currentStroke.points.length >= 3 && currentStroke.tool !== 'eraser') {
+                    // Final gentle corner-rounding pass for cleaner handwriting
+                    currentStroke.points = smoothPointsChaikin(currentStroke.points);
+                }
                 const page = pages[currentPageIndex];
                 page.strokes.push(currentStroke);
                 page.redoStack = [];
@@ -851,6 +885,14 @@
             e.target.classList.toggle('bg-slate-100', !stylusOnly);
             e.target.classList.toggle('text-slate-600', !stylusOnly);
             showToast(stylusOnly ? 'S Pen Palm Rejection ON' : 'Touch Drawing ON');
+        });
+        document.getElementById('beautifyBtn').addEventListener('click', (e) => {
+            beautifyHandwriting = !beautifyHandwriting;
+            e.target.classList.toggle('bg-emerald-100', beautifyHandwriting);
+            e.target.classList.toggle('text-emerald-800', beautifyHandwriting);
+            e.target.classList.toggle('bg-slate-100', !beautifyHandwriting);
+            e.target.classList.toggle('text-slate-600', !beautifyHandwriting);
+            showToast(beautifyHandwriting ? 'Handwriting Beautifier ON' : 'Raw Handwriting ON');
         });
         document.getElementById('undoBtn').addEventListener('click', () => {
             const p = pages[currentPageIndex];
