@@ -271,7 +271,7 @@
                         S Pen
                     </button>
                     <!-- Handwriting Beautifier / Stabilizer -->
-                    <button id="beautifyBtn" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition shrink-0" title="Beautify Handwriting (Smooth & Stabilize)">
+                    <button id="beautifyBtn" class="px-2 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition shrink-0" title="Beautify Handwriting (Smooth, Balanced & Human-Like)">
                         Smooth
                     </button>
 
@@ -655,18 +655,35 @@
                 ctx.arc(s.x1, s.y1, r, 0, Math.PI * 2);
                 ctx.stroke();
             } else if (s.points && s.points.length) {
-                ctx.beginPath();
-                ctx.moveTo(s.points[0].x, s.points[0].y);
-                for (let i = 1; i < s.points.length; i++) {
-                    const prev = s.points[i - 1];
-                    const curr = s.points[i];
-                    const mx = (prev.x + curr.x) / 2;
-                    const my = (prev.y + curr.y) / 2;
-                    ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+                // Human-like fountain-pen rendering when beautified
+                if (s.beautified && s.tool === 'pen' && s.points.length > 2) {
+                    const baseW = s.width;
+                    for (let i = 1; i < s.points.length; i++) {
+                        const prev = s.points[i - 1];
+                        const curr = s.points[i];
+                        const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+                        // Faster strokes become slightly sleeker; slower curves stay slightly fuller
+                        const speedFactor = Math.max(0.72, Math.min(1.22, 1.25 - dist * 0.02));
+                        ctx.lineWidth = baseW * speedFactor;
+                        ctx.beginPath();
+                        ctx.moveTo(prev.x, prev.y);
+                        ctx.lineTo(curr.x, curr.y);
+                        ctx.stroke();
+                    }
+                } else {
+                    ctx.beginPath();
+                    ctx.moveTo(s.points[0].x, s.points[0].y);
+                    for (let i = 1; i < s.points.length; i++) {
+                        const prev = s.points[i - 1];
+                        const curr = s.points[i];
+                        const mx = (prev.x + curr.x) / 2;
+                        const my = (prev.y + curr.y) / 2;
+                        ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+                    }
+                    const last = s.points[s.points.length - 1];
+                    ctx.lineTo(last.x, last.y);
+                    ctx.stroke();
                 }
-                const last = s.points[s.points.length - 1];
-                ctx.lineTo(last.x, last.y);
-                ctx.stroke();
             }
             ctx.restore();
         }
@@ -800,8 +817,11 @@
             isDrawing = false;
             if (currentStroke) {
                 if (beautifyHandwriting && currentStroke.points && currentStroke.points.length >= 3 && currentStroke.tool !== 'eraser') {
-                    // Final gentle corner-rounding pass for cleaner handwriting
-                    currentStroke.points = smoothPointsChaikin(currentStroke.points);
+                    // Double-pass curve rounding for graceful, uniform, human-like letters
+                    let smoothed = smoothPointsChaikin(currentStroke.points);
+                    smoothed = smoothPointsChaikin(smoothed);
+                    currentStroke.points = smoothed;
+                    currentStroke.beautified = true;
                 }
                 const page = pages[currentPageIndex];
                 page.strokes.push(currentStroke);
