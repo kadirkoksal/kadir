@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Kadir — Samsung Notes Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- PDF.js for PDF Upload & Annotation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Jitsi Meet IFrame API -->
+    <script src="https://meet.jit.si/external_api.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            background-color: #f4f5f7;
+            color: #0f172a;
+        }
+        #canvas-wrapper canvas {
+            touch-action: none;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .page-transition {
+            transition: opacity 180ms ease, transform 180ms ease;
+        }
+        .tool-btn.active {
+            background-color: #0f172a;
+            color: #ffffff;
+        }
+        .color-swatch.active {
+            box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f172a;
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+
+    <!-- Top Toolbar (Samsung Notes clean pill style) -->
+    <header class="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-2 sm:px-3.5 flex items-center justify-between gap-2 z-30 shrink-0 overflow-x-auto no-scrollbar">
+        <!-- Left: Brand, Room Code, Copy Link, Pages Toggle -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
+                <div class="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                </div>
+                <span class="font-bold text-slate-900 tracking-tight hidden xl:inline">Kadir</span>
+            </div>
+
+            <div class="h-5 w-px bg-slate-200/80 hidden sm:block"></div>
+
+            <!-- Room Code -->
+            <button id="roomBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-medium text-slate-700 transition shrink-0" title="Manage Room">
+                <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="roomCodeDisplay" class="font-mono font-bold text-slate-900 tracking-wider">------</span>
+            </button>
+
+            <!-- Copy Shareable Link -->
+            <button id="copyLinkBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition shrink-0" title="Copy shareable link (?room=CODE)">
+                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                <span class="hidden xl:inline">Copy Link</span>
+            </button>
+
+            <!-- Toggle Page Sorter Sidebar -->
+            <button id="togglePagesSidebarBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition shrink-0" title="Show/Hide Page Sorter">
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                <span class="hidden xl:inline">Pages</span>
+            </button>
+        </div>
+
+        <!-- Center: Page Nav, Background, Image/PDF Upload -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center bg-slate-100 rounded-full p-0.5">
+                <button id="prevPageBtn" class="p-1.5 rounded-full hover:bg-white text-slate-700 transition" title="Previous Page">
+                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                </button>
+                <span id="pageIndicator" class="text-[11px] font-bold text-slate-700 px-2 min-w-[46px] text-center">1 / 1</span>
+                <button id="nextPageBtn" class="p-1.5 rounded-full hover:bg-white text-slate-700 transition" title="Next Page">
+                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="addPageBtn" class="p-1.5 rounded-full hover:bg-white text-slate-900 transition" title="Add New Page">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="deletePageBtn" class="p-1.5 rounded-full hover:bg-red-50 text-red-500 transition" title="Delete Current Page">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <select id="bgTemplateSelect" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200/70 rounded-full px-2.5 py-1.5 text-slate-700 focus:outline-none cursor-pointer" title="Page Background">
+                <option value="blank">Blank</option>
+                <option value="grid" selected>Math Grid</option>
+                <option value="lined">Lined Paper</option>
+                <option value="coord">Coordinate Plane</option>
+                <option value="econ">Econ (P vs Q)</option>
+                <option value="calc">Calc (Multi-Axes)</option>
+            </select>
+
+            <label class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 cursor-pointer transition shrink-0" title="Upload Image or Multi-page PDF">
+                <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                <span class="hidden lg:inline">Image / PDF</span>
+                <input id="fileUploadInput" type="file" accept="image/*,application/pdf" class="hidden" />
+            </label>
+        </div>
+
+        <!-- Right: SAT Timer, Tools, Video, Export PDF -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <!-- SAT Timer Pill -->
+            <div class="hidden md:flex items-center gap-1 bg-slate-100 rounded-full px-2 py-1 text-xs">
+                <i data-lucide="timer" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span id="timerDisplay" class="font-mono font-bold text-slate-800 w-11 text-center">35:00</span>
+                <button id="timerToggleBtn" class="px-1.5 py-0.5 rounded-full bg-white hover:bg-slate-200 text-[10px] font-bold text-slate-800 transition">Start</button>
+                <button id="timerResetBtn" class="p-0.5 rounded-full hover:bg-white text-slate-500 transition" title="Reset Timer">
+                    <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                </button>
+                <select id="timerPresetSelect" class="bg-transparent text-[10px] font-semibold text-slate-600 focus:outline-none cursor-pointer" title="Timer Preset">
+                    <option value="60">1m</option>
+                    <option value="120">2m</option>
+                    <option value="2100" selected>35m</option>
+                </select>
+            </div>
+
+            <button id="calendarBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition" title="Lesson Calendar & Schedule">
+                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="mediaBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition" title="Media Repository (Videos & Images)">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="calcBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition" title="TI-84 / Desmos Calculator">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+                <span class="hidden xl:inline">Calc</span>
+            </button>
+            <button id="refBtn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition" title="Formula Reference (SAT / Calc / Stats)">
+                <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="videoToggleBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 transition" title="Toggle Built-in Video Call">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                <span class="hidden lg:inline">Video</span>
+            </button>
+            <button id="downloadPdfBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition" title="Export all pages to PDF">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">PDF</span>
+            </button>
+            <button id="endSessionBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white shadow-sm transition" title="End session, save PDF to student folder, and move to next lesson">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">End</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Studio Split Area -->
+    <div id="studioSplit" class="flex-1 flex flex-col md:flex-row relative overflow-hidden bg-[#f4f5f7] min-h-0">
+        <!-- Collapsible Page Sorter Sidebar (closed by default for clean Samsung Notes feel) -->
+        <aside id="pagesSidebar" class="hidden w-56 bg-white/95 backdrop-blur-md border-r border-slate-200/80 flex-col shrink-0 z-20">
+            <div class="h-11 px-3.5 bg-white border-b border-slate-100 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-slate-700"></i>
+                    <span class="text-xs font-bold text-slate-800">Pages</span>
+                </div>
+                <button id="sidebarAddPageBtn" class="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 transition" title="Add New Page">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+            <!-- Subject Section Tabs -->
+            <div id="sectionTabs" class="flex items-center gap-1 px-2 py-2 border-b border-slate-100 bg-slate-50/50 overflow-x-auto no-scrollbar shrink-0">
+                <button data-section="All" class="section-tab px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white transition shrink-0">All</button>
+                <button data-section="SAT" class="section-tab px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0">SAT</button>
+                <button data-section="Calc" class="section-tab px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0">Calc</button>
+                <button data-section="Econ" class="section-tab px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0">Econ</button>
+                <button data-section="Stats" class="section-tab px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0">Stats</button>
+            </div>
+            <!-- Page List -->
+            <div id="pagesSidebarList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+        </aside>
+
+        <!-- Main Whiteboard Area -->
+        <main id="whiteboardArea" class="flex-1 relative flex flex-col items-center p-2 sm:p-5 overflow-auto bg-[#f4f5f7] min-w-0 min-h-0">
+            <!-- Minimal Samsung Notes Page Title & Zoom Bar -->
+            <div class="w-full max-w-4xl flex items-center justify-between gap-2 mb-2 px-1 shrink-0">
+                <input id="pageTitleInput" type="text" placeholder="Note title"
+                    class="flex-1 bg-transparent border-b border-transparent focus:border-slate-400 hover:border-slate-300/70 text-sm sm:text-base font-bold text-slate-800 px-1 py-0.5 outline-none transition" />
+                <!-- Zoom & Fit-to-Screen Controls -->
+                <div class="flex items-center gap-0.5 bg-white/90 border border-slate-200/80 rounded-full px-1 py-0.5 shadow-sm shrink-0" title="Zoom / Fit Page">
+                    <button id="zoomOutBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-600 transition" title="Zoom Out">
+                        <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <span id="zoomLevelDisplay" class="text-[10px] font-mono font-bold text-slate-700 px-1 min-w-[36px] text-center">Fit</span>
+                    <button id="zoomInBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-600 transition" title="Zoom In">
+                        <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button id="fitScreenBtn" class="px-2 py-0.5 ml-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700 transition" title="Fit Page to Screen">
+                        Fit
+                    </button>
+                </div>
+                <select id="pageSectionSelect" class="text-[11px] font-semibold bg-white/90 border border-slate-200/80 rounded-full px-2.5 py-1 text-slate-600 shadow-sm focus:outline-none focus:ring-1 focus:ring-slate-400 cursor-pointer" title="Page Section">
+                    <option value="SAT">SAT</option>
+                    <option value="Calc">Calc</option>
+                    <option value="Econ">Econ</option>
+                    <option value="Stats">Stats</option>
+                </select>
+            </div>
+
+            <!-- Canvas Paper Frame -->
+            <div id="canvas-wrapper" class="page-transition relative bg-white rounded-2xl shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-slate-200/70 overflow-hidden flex items-center justify-center shrink-0 my-auto mb-20">
+                <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <canvas id="mainCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <canvas id="previewCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <canvas id="laserCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+                <input id="floatingTextInput" type="text" placeholder="Type & press Enter"
+                    class="hidden absolute z-20 bg-white/95 border border-blue-500 rounded-md px-2 py-1 text-slate-900 shadow-md outline-none min-w-[140px]" />
+            </div>
+
+            <!-- Floating Tool Dock (Samsung Notes pill toolbar) -->
+            <div class="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[96%]">
+                <div class="flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-3 sm:px-3.5 py-2 overflow-x-auto no-scrollbar">
+                    <!-- Tools -->
+                    <button data-tool="pen" class="tool-btn active p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Pen (P)">
+                        <i data-lucide="pen" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="highlighter" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Highlighter (H)">
+                        <i data-lucide="highlighter" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="eraser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Eraser (E)">
+                        <i data-lucide="eraser" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="line" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Line (L)">
+                        <i data-lucide="minus" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="rect" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Rectangle (R)">
+                        <i data-lucide="square" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="circle" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Circle (C)">
+                        <i data-lucide="circle" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="text" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Text (T)">
+                        <i data-lucide="type" class="w-4 h-4"></i>
+                    </button>
+                    <button data-tool="laser" class="tool-btn p-2 rounded-full text-rose-600 hover:bg-rose-50 transition" title="Laser Pointer (Z)">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </button>
+                    <button id="stampsToggleBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Smart Stamps (Econ / Stats / Calc)">
+                        <i data-lucide="stamp" class="w-4 h-4"></i>
+                    </button>
+
+                    <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+                    <!-- Color Swatches -->
+                    <div class="flex items-center gap-1.5 px-1">
+                        <button data-color="#1e3a8a" class="color-swatch active w-5 h-5 rounded-full bg-[#1e3a8a] transition"></button>
+                        <button data-color="#0f172a" class="color-swatch w-5 h-5 rounded-full bg-[#0f172a] transition"></button>
+                        <button data-color="#dc2626" class="color-swatch w-5 h-5 rounded-full bg-[#dc2626] transition"></button>
+                        <button data-color="#059669" class="color-swatch w-5 h-5 rounded-full bg-[#059669] transition"></button>
+                        <button data-color="#d97706" class="color-swatch w-5 h-5 rounded-full bg-[#d97706] transition"></button>
+                        <input id="customColorPicker" type="color" value="#1e3a8a" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0" title="Custom Color" />
+                    </div>
+
+                    <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+                    <!-- Stroke Width -->
+                    <input id="strokeWidthSlider" type="range" min="1" max="18" value="3" class="w-16 sm:w-20 accent-slate-900 cursor-pointer" title="Stroke Width" />
+
+                    <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+                    <!-- S Pen Palm Rejection -->
+                    <button id="stylusOnlyBtn" class="px-2 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition shrink-0" title="S Pen / Stylus Only Mode (Palm Rejection)">
+                        S Pen
+                    </button>
+
+                    <!-- Undo / Redo / Clear -->
+                    <button id="undoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Undo">
+                        <i data-lucide="undo-2" class="w-4 h-4"></i>
+                    </button>
+                    <button id="redoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Redo">
+                        <i data-lucide="redo-2" class="w-4 h-4"></i>
+                    </button>
+                    <button id="clearPageBtn" class="p-2 rounded-full text-red-500 hover:bg-red-50 transition" title="Clear Page">
+                        <i data-lucide="trash" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Built-in Video Call Panel (Jitsi Meet) -->
+        <aside id="videoPanel" class="hidden w-full md:w-96 h-72 md:h-auto bg-slate-900 border-t md:border-t-0 md:border-l border-slate-700 flex-col shrink-0 z-20">
+            <div class="h-10 px-3 bg-slate-800 flex items-center justify-between text-white shrink-0">
+                <div class="flex items-center gap-2 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Call: <span id="videoRoomLabel" class="font-mono"></span></span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <select id="videoServerSelect" class="bg-slate-700 text-white text-[10px] rounded px-1 py-0.5 focus:outline-none cursor-pointer" title="Switch Video Server">
+                        <option value="https://meet.jit.si/">Jitsi (meet.jit.si)</option>
+                        <option value="https://jitsi.riot.im/">Element (jitsi.riot.im)</option>
+                        <option value="https://meet.ffmuc.net/">FFMUC (no login)</option>
+                    </select>
+                    <button id="startCallBtn" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold">Start</button>
+                    <button id="popOutCallBtn" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-bold" title="Open video call in a new tab">Pop-Out</button>
+                    <button id="closeVideoBtn" class="p-1 rounded hover:bg-slate-700" title="Hide Video Panel">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="jitsiContainer" class="flex-1 bg-slate-950 flex items-center justify-center text-slate-400 text-xs text-center p-4">
+                Click <strong class="text-white mx-1">Start / Join</strong> to launch your built-in video call synced to this room code.
+            </div>
+        </aside>
+    </div>
+
+    <!-- Smart Stamps Popover -->
+    <div id="stampsPopover" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 flex items-center gap-2 z-40">
+        <button data-stamp="supplyDemand" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Supply &amp; Demand</button>
+        <button data-stamp="bellCurve" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Normal Bell Curve</button>
+        <button data-stamp="unitCircle" class="stamp-btn px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">Unit Circle</button>
+    </div>
+
+    <!-- Floating Draggable TI-84 + Desmos Calculator -->
+    <div id="calcDrawer" class="hidden fixed top-20 right-6 w-[360px] h-[540px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex-col z-40 overflow-hidden">
+        <div id="calcDragHandle" class="h-10 px-3 bg-slate-900 text-white flex items-center justify-between cursor-move shrink-0">
+            <div class="flex items-center gap-1.5 text-xs font-bold">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+                <span>Graphing Calculator</span>
+            </div>
+            <div class="flex items-center gap-1">
+                <button data-calc-tab="ti84" class="calc-tab px-2 py-0.5 rounded bg-white text-slate-900 text-[10px] font-bold">TI-84</button>
+                <button data-calc-tab="desmos" class="calc-tab px-2 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold">Desmos</button>
+                <button id="closeCalcBtn" class="p-1 rounded hover:bg-slate-700 ml-1"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+        </div>
+        <div class="flex-1 relative bg-slate-50">
+            <iframe id="ti84Frame" src="https://ti84hub.com?embed=true" class="w-full h-full border-0"></iframe>
+            <iframe id="desmosFrame" src="https://www.desmos.com/calculator" class="hidden w-full h-full border-0"></iframe>
+        </div>
+    </div>
+
+    <!-- Media Repository Drawer -->
+    <aside id="mediaDrawer" class="hidden fixed top-14 right-0 bottom-0 w-80 bg-white border-l border-slate-200 shadow-2xl z-40 flex-col">
+        <div class="h-12 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <span class="font-bold text-sm text-slate-800">Media Repository</span>
+            <button id="closeMediaBtn" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-3 border-b border-slate-100 space-y-2 shrink-0">
+            <label class="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                Add Images / Videos
+                <input id="mediaUploadInput" type="file" accept="image/*,video/*" multiple class="hidden" />
+            </label>
+        </div>
+        <div id="mediaList" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs text-slate-500">
+            <p class="text-center py-6">No media added yet. Upload images or videos to reuse during lessons.</p>
+        </div>
+    </aside>
+
+    <!-- Floating Video Player Overlay -->
+    <div id="videoPlayerOverlay" class="hidden fixed top-24 left-1/2 -translate-x-1/2 w-[480px] max-w-[94vw] bg-slate-900 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden z-50 flex-col">
+        <div class="h-9 px-3 bg-slate-800 text-white flex items-center justify-between text-xs">
+            <span id="videoPlayerTitle" class="font-semibold truncate">Video</span>
+            <div class="flex items-center gap-1.5">
+                <button id="snapshotFrameBtn" class="px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-500 text-[10px] font-bold">Snapshot to Board</button>
+                <button id="closeVideoPlayerBtn" class="p-1 rounded hover:bg-slate-700"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+        </div>
+        <video id="overlayVideoEl" controls class="w-full max-h-[320px] bg-black"></video>
+    </div>
+
+    <!-- Formula Reference Modal -->
+    <div id="refModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[82vh] flex flex-col overflow-hidden">
+            <div class="h-12 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <span class="font-bold text-slate-900">Quick Reference Sheet</span>
+                <button id="closeRefBtn" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700">
+                <div>
+                    <h3 class="font-bold text-slate-900 mb-1">SAT Math Formulas</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Area of Circle: A = &pi;r&sup2; | Circumference: C = 2&pi;r</li>
+                        <li>Pythagorean Theorem: a&sup2; + b&sup2; = c&sup2;</li>
+                        <li>Quadratic Formula: x = (-b &plusmn; &radic;(b&sup2; - 4ac)) / 2a</li>
+                        <li>Slope: m = (y&sub2; - y&sub1;) / (x&sub2; - x&sub1;)</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-900 mb-1">Calculus Derivatives &amp; Integrals</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>d/dx [x&#8319;] = nx&#8319;&sup1; | &int; x&#8319; dx = x&#8319;&sup1;/(n+1) + C</li>
+                        <li>d/dx [e&#739;] = e&#739; | d/dx [ln x] = 1/x</li>
+                        <li>d/dx [sin x] = cos x | d/dx [cos x] = -sin x</li>
+                        <li>Product Rule: (fg)' = f'g + fg'</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-900 mb-1">Statistics Critical Z-Values</h3>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>90% CI: z* = 1.645 | 95% CI: z* = 1.960 | 99% CI: z* = 2.576</li>
+                        <li>Empirical Rule: 68% (&plusmn;1&sigma;), 95% (&plusmn;2&sigma;), 99.7% (&plusmn;3&sigma;)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lesson Calendar & Schedule Modal -->
+    <div id="calendarModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="h-12 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <span class="font-bold text-slate-900">Lesson Schedule</span>
+                <button id="closeCalendarBtn" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="lessonForm" class="p-4 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
+                <input id="lessonStudent" type="text" placeholder="Student Name" required class="col-span-2 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-slate-900" />
+                <select id="lessonSubject" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs">
+                    <option value="SAT">SAT</option>
+                    <option value="Calculus">Calculus</option>
+                    <option value="Economics">Economics</option>
+                    <option value="Statistics">Statistics</option>
+                </select>
+                <input id="lessonDate" type="date" required class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                <input id="lessonTime" type="time" required class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+                <button type="submit" class="col-span-2 sm:col-span-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Add Lesson</button>
+            </form>
+            <div id="lessonList" class="flex-1 overflow-y-auto p-4 space-y-2 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Room Modal -->
+    <div id="roomModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900">Room Settings</h3>
+                <button id="closeRoomModalBtn" class="p-1 rounded-full hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <p class="text-xs text-slate-500">Share this code or click <strong>Copy Link</strong> so your student joins the same board and video call room.</p>
+            <input id="roomCodeInput" type="text" maxlength="8" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-center text-lg font-bold tracking-widest uppercase" />
+            <div class="flex gap-2">
+                <button id="joinRoomBtn" class="flex-1 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Switch Room</button>
+                <button id="newRoomBtn" class="flex-1 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold">New Random</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-lg z-50"></div>
+
+    <script>
+        // Setup PDF.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // --- Utility & DOM References ---
+        const toastEl = document.getElementById('toast');
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('hidden');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2200);
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        let roomCode = (urlParams.get('room') || generateRoomCode()).toUpperCase();
+
+        const bgCanvas = document.getElementById('bgCanvas');
+        const mainCanvas = document.getElementById('mainCanvas');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const laserCanvas = document.getElementById('laserCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const mainCtx = mainCanvas.getContext('2d');
+        const previewCtx = previewCanvas.getContext('2d');
+        const laserCtx = laserCanvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const whiteboardArea = document.getElementById('whiteboardArea');
+
+        const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+        const pageIndicator = document.getElementById('pageIndicator');
+        const pageTitleInput = document.getElementById('pageTitleInput');
+        const pageSectionSelect = document.getElementById('pageSectionSelect');
+        const bgTemplateSelect = document.getElementById('bgTemplateSelect');
+        const zoomLevelDisplay = document.getElementById('zoomLevelDisplay');
+        const pagesSidebar = document.getElementById('pagesSidebar');
+        const pagesSidebarList = document.getElementById('pagesSidebarList');
+        const floatingTextInput = document.getElementById('floatingTextInput');
+
+        roomCodeDisplay.textContent = roomCode;
+        document.getElementById('videoRoomLabel').textContent = roomCode;
+
+        // --- App State ---
+        let pages = [];
+        let currentPageIndex = 0;
+        let activeSectionFilter = 'All';
+        let currentTool = 'pen';
+        let currentColor = '#1e3a8a';
+        let strokeWidth = 3;
+        let stylusOnly = false;
+        let zoomMode = 'fit'; // 'fit' or numeric scale
+        let currentScale = 1;
+        let isDrawing = false;
+        let currentStroke = null;
+        let laserTrail = [];
+        let mediaItems = [];
+
+        function createEmptyPage(bg = 'grid', section = 'SAT', width = 1400, height = 900) {
+            return {
+                id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                title: 'Page ' + (pages.length + 1),
+                section,
+                bg,
+                width,
+                height,
+                bgImage: null,
+                strokes: [],
+                redoStack: []
+            };
+        }
+
+        pages.push(createEmptyPage('grid', 'SAT', 1400, 900));
+
+        // --- Resize & Fit-to-Screen ---
+        function resizeCanvasFrame() {
+            const page = pages[currentPageIndex];
+            if (!page) return;
+            const areaRect = whiteboardArea.getBoundingClientRect();
+            const availW = Math.max(300, areaRect.width - 40);
+            const availH = Math.max(300, areaRect.height - 120);
+
+            if (zoomMode === 'fit') {
+                currentScale = Math.min(availW / page.width, availH / page.height, 1.2);
+                zoomLevelDisplay.textContent = 'Fit';
+            } else {
+                currentScale = zoomMode;
+                zoomLevelDisplay.textContent = Math.round(currentScale * 100) + '%';
+            }
+
+            const dispW = Math.round(page.width * currentScale);
+            const dispH = Math.round(page.height * currentScale);
+            canvasWrapper.style.width = dispW + 'px';
+            canvasWrapper.style.height = dispH + 'px';
+
+            [bgCanvas, mainCanvas, previewCanvas, laserCanvas].forEach(c => {
+                if (c.width !== page.width || c.height !== page.height) {
+                    c.width = page.width;
+                    c.height = page.height;
+                }
+            });
+            renderCurrentPage();
+        }
+
+        window.addEventListener('resize', resizeCanvasFrame);
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+            zoomMode = Math.min(2.5, (zoomMode === 'fit' ? currentScale : zoomMode) + 0.15);
+            resizeCanvasFrame();
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+            zoomMode = Math.max(0.3, (zoomMode === 'fit' ? currentScale : zoomMode) - 0.15);
+            resizeCanvasFrame();
+        });
+        document.getElementById('fitScreenBtn').addEventListener('click', () => {
+            zoomMode = 'fit';
+            resizeCanvasFrame();
+        });
+
+        // Ctrl/Cmd + wheel zoom
+        whiteboardArea.addEventListener('wheel', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.08 : -0.08;
+                zoomMode = Math.max(0.3, Math.min(2.5, (zoomMode === 'fit' ? currentScale : zoomMode) + delta));
+                resizeCanvasFrame();
+            }
+        }, { passive: false });
+
+        // --- Background Drawing ---
+        function drawBackgroundToContext(ctx, bgType, w, h) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            if (bgType === 'grid') {
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                const step = 40;
+                ctx.beginPath();
+                for (let x = step; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+                for (let y = step; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+                ctx.stroke();
+            } else if (bgType === 'lined') {
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let y = 70; y < h; y += 44) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+                ctx.stroke();
+                ctx.strokeStyle = '#fca5a5';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(110, 0); ctx.lineTo(110, h);
+                ctx.stroke();
+            } else if (bgType === 'coord') {
+                drawBackgroundToContext(ctx, 'grid', w, h);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+                ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+                ctx.stroke();
+            } else if (bgType === 'econ') {
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(120, 80); ctx.lineTo(120, h - 100); ctx.lineTo(w - 100, h - 100);
+                ctx.stroke();
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 28px sans-serif';
+                ctx.fillText('P', 78, 100);
+                ctx.fillText('Q', w - 95, h - 62);
+            } else if (bgType === 'calc') {
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2;
+                const labels = ['f(x)', "f'(x)", "f''(x)"];
+                for (let i = 0; i < 3; i++) {
+                    const cy = Math.round(((i + 0.5) * h) / 3);
+                    ctx.beginPath();
+                    ctx.moveTo(120, cy); ctx.lineTo(w - 120, cy);
+                    ctx.moveTo(w / 2, cy - h / 8); ctx.lineTo(w / 2, cy + h / 8);
+                    ctx.stroke();
+                    ctx.fillStyle = '#334155';
+                    ctx.font = 'bold 20px sans-serif';
+                    ctx.fillText(labels[i], 45, cy + 7);
+                }
+            }
+        }
+
+        function drawStrokeToContext(ctx, s) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (s.tool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.strokeStyle = 'rgba(0,0,0,1)';
+                ctx.lineWidth = s.width * 5;
+            } else if (s.tool === 'highlighter') {
+                ctx.globalAlpha = 0.35;
+                ctx.strokeStyle = s.color;
+                ctx.lineWidth = s.width * 5;
+            } else {
+                ctx.strokeStyle = s.color;
+                ctx.fillStyle = s.color;
+                ctx.lineWidth = s.width;
+            }
+
+            if (s.tool === 'text') {
+                ctx.font = `600 ${Math.max(18, s.width * 6)}px Inter, sans-serif`;
+                ctx.fillText(s.text, s.x, s.y);
+            } else if (s.tool === 'line') {
+                ctx.beginPath();
+                ctx.moveTo(s.x1, s.y1);
+                ctx.lineTo(s.x2, s.y2);
+                ctx.stroke();
+            } else if (s.tool === 'rect') {
+                ctx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
+            } else if (s.tool === 'circle') {
+                const r = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+                ctx.beginPath();
+                ctx.arc(s.x1, s.y1, r, 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (s.points && s.points.length) {
+                ctx.beginPath();
+                ctx.moveTo(s.points[0].x, s.points[0].y);
+                for (let i = 1; i < s.points.length; i++) {
+                    const prev = s.points[i - 1];
+                    const curr = s.points[i];
+                    const mx = (prev.x + curr.x) / 2;
+                    const my = (prev.y + curr.y) / 2;
+                    ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
+                }
+                const last = s.points[s.points.length - 1];
+                ctx.lineTo(last.x, last.y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function renderCurrentPage() {
+            const page = pages[currentPageIndex];
+            if (!page) return;
+            drawBackgroundToContext(bgCtx, page.bg, page.width, page.height);
+            if (page.bgImage) {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(page.width / img.width, page.height / img.height);
+                    const dw = img.width * scale;
+                    const dh = img.height * scale;
+                    bgCtx.drawImage(img, (page.width - dw) / 2, (page.height - dh) / 2, dw, dh);
+                };
+                img.src = page.bgImage;
+            }
+            mainCtx.clearRect(0, 0, page.width, page.height);
+            page.strokes.forEach(s => drawStrokeToContext(mainCtx, s));
+
+            pageIndicator.textContent = `${currentPageIndex + 1} / ${pages.length}`;
+            pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
+            pageSectionSelect.value = page.section || 'SAT';
+            bgTemplateSelect.value = page.bg || 'grid';
+            renderPagesSidebar();
+        }
+
+        // --- Pointer Events (Drawing + Laser + Text) ---
+        function getCanvasPoint(e) {
+            const rect = laserCanvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (laserCanvas.width / rect.width),
+                y: (e.clientY - rect.top) * (laserCanvas.height / rect.height)
+            };
+        }
+
+        laserCanvas.addEventListener('pointerdown', (e) => {
+            if (stylusOnly && e.pointerType === 'touch') return;
+            const pt = getCanvasPoint(e);
+
+            if (currentTool === 'text') {
+                const rect = laserCanvas.getBoundingClientRect();
+                floatingTextInput.style.left = (e.clientX - rect.left) + 'px';
+                floatingTextInput.style.top = (e.clientY - rect.top) + 'px';
+                floatingTextInput.dataset.x = pt.x;
+                floatingTextInput.dataset.y = pt.y;
+                floatingTextInput.value = '';
+                floatingTextInput.classList.remove('hidden');
+                setTimeout(() => floatingTextInput.focus(), 10);
+                return;
+            }
+
+            isDrawing = true;
+            laserCanvas.setPointerCapture(e.pointerId);
+
+            if (currentTool === 'laser') {
+                laserTrail.push({ x: pt.x, y: pt.y, t: Date.now() });
+                return;
+            }
+
+            if (currentTool === 'line' || currentTool === 'rect' || currentTool === 'circle') {
+                currentStroke = {
+                    tool: currentTool,
+                    color: currentColor,
+                    width: strokeWidth,
+                    x1: pt.x,
+                    y1: pt.y,
+                    x2: pt.x,
+                    y2: pt.y
+                };
+            } else {
+                currentStroke = {
+                    tool: currentTool,
+                    color: currentColor,
+                    width: strokeWidth,
+                    points: [pt]
+                };
+            }
+        });
+
+        laserCanvas.addEventListener('pointermove', (e) => {
+            if (!isDrawing) return;
+            if (stylusOnly && e.pointerType === 'touch') return;
+            const pt = getCanvasPoint(e);
+
+            if (currentTool === 'laser') {
+                laserTrail.push({ x: pt.x, y: pt.y, t: Date.now() });
+                return;
+            }
+            if (!currentStroke) return;
+
+            previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            if (currentStroke.points) {
+                currentStroke.points.push(pt);
+                drawStrokeToContext(previewCtx, currentStroke);
+            } else {
+                currentStroke.x2 = pt.x;
+                currentStroke.y2 = pt.y;
+                drawStrokeToContext(previewCtx, currentStroke);
+            }
+        });
+
+        function finishStroke() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (currentStroke) {
+                const page = pages[currentPageIndex];
+                page.strokes.push(currentStroke);
+                page.redoStack = [];
+                drawStrokeToContext(mainCtx, currentStroke);
+                previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                currentStroke = null;
+            }
+        }
+        laserCanvas.addEventListener('pointerup', finishStroke);
+        laserCanvas.addEventListener('pointercancel', finishStroke);
+
+        floatingTextInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && floatingTextInput.value.trim()) {
+                const s = {
+                    tool: 'text',
+                    color: currentColor,
+                    width: strokeWidth,
+                    text: floatingTextInput.value.trim(),
+                    x: parseFloat(floatingTextInput.dataset.x),
+                    y: parseFloat(floatingTextInput.dataset.y)
+                };
+                pages[currentPageIndex].strokes.push(s);
+                drawStrokeToContext(mainCtx, s);
+                floatingTextInput.classList.add('hidden');
+            } else if (e.key === 'Escape') {
+                floatingTextInput.classList.add('hidden');
+            }
+        });
+
+        // Laser fade animation loop
+        function renderLaser() {
+            const now = Date.now();
+            laserTrail = laserTrail.filter(p => now - p.t < 900);
+            laserCtx.clearRect(0, 0, laserCanvas.width, laserCanvas.height);
+            if (laserTrail.length > 1) {
+                laserCtx.save();
+                laserCtx.lineCap = 'round';
+                for (let i = 1; i < laserTrail.length; i++) {
+                    const alpha = 1 - (now - laserTrail[i].t) / 900;
+                    laserCtx.strokeStyle = `rgba(244, 63, 94, ${alpha})`;
+                    laserCtx.lineWidth = 8 * alpha;
+                    laserCtx.beginPath();
+                    laserCtx.moveTo(laserTrail[i - 1].x, laserTrail[i - 1].y);
+                    laserCtx.lineTo(laserTrail[i].x, laserTrail[i].y);
+                    laserCtx.stroke();
+                }
+                laserCtx.restore();
+            }
+            requestAnimationFrame(renderLaser);
+        }
+        requestAnimationFrame(renderLaser);
+
+        // --- Toolbar Controls ---
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTool = btn.dataset.tool;
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
+        document.querySelectorAll('.color-swatch').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentColor = btn.dataset.color;
+                document.getElementById('customColorPicker').value = currentColor;
+                document.querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('active', b === btn));
+            });
+        });
+        document.getElementById('customColorPicker').addEventListener('input', (e) => {
+            currentColor = e.target.value;
+            document.querySelectorAll('.color-swatch').forEach(b => b.classList.remove('active'));
+        });
+        document.getElementById('strokeWidthSlider').addEventListener('input', (e) => {
+            strokeWidth = parseInt(e.target.value, 10);
+        });
+        document.getElementById('stylusOnlyBtn').addEventListener('click', (e) => {
+            stylusOnly = !stylusOnly;
+            e.target.classList.toggle('bg-slate-900', stylusOnly);
+            e.target.classList.toggle('text-white', stylusOnly);
+            e.target.classList.toggle('bg-slate-100', !stylusOnly);
+            e.target.classList.toggle('text-slate-600', !stylusOnly);
+            showToast(stylusOnly ? 'S Pen Palm Rejection ON' : 'Touch Drawing ON');
+        });
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            const p = pages[currentPageIndex];
+            if (p.strokes.length) {
+                p.redoStack.push(p.strokes.pop());
+                renderCurrentPage();
+            }
+        });
+        document.getElementById('redoBtn').addEventListener('click', () => {
+            const p = pages[currentPageIndex];
+            if (p.redoStack.length) {
+                p.strokes.push(p.redoStack.pop());
+                renderCurrentPage();
+            }
+        });
+        document.getElementById('clearPageBtn').addEventListener('click', () => {
+            pages[currentPageIndex].strokes = [];
+            pages[currentPageIndex].redoStack = [];
+            renderCurrentPage();
+        });
+
+        // --- Smart Stamps ---
+        const stampsPopover = document.getElementById('stampsPopover');
+        document.getElementById('stampsToggleBtn').addEventListener('click', () => {
+            stampsPopover.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.stamp-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.stamp;
+                const p = pages[currentPageIndex];
+                const off = document.createElement('canvas');
+                off.width = 500; off.height = 400;
+                const c = off.getContext('2d');
+                c.strokeStyle = '#0f172a'; c.lineWidth = 3;
+                if (type === 'supplyDemand') {
+                    c.beginPath(); c.moveTo(60, 40); c.lineTo(60, 340); c.lineTo(440, 340); c.stroke();
+                    c.strokeStyle = '#2563eb'; c.beginPath(); c.moveTo(100, 300); c.lineTo(390, 70); c.stroke();
+                    c.strokeStyle = '#dc2626'; c.beginPath(); c.moveTo(100, 80); c.lineTo(390, 300); c.stroke();
+                    c.fillStyle = '#0f172a'; c.font = 'bold 20px sans-serif';
+                    c.fillText('S', 400, 75); c.fillText('D', 400, 305);
+                } else if (type === 'bellCurve') {
+                    c.beginPath(); c.moveTo(30, 330); c.lineTo(470, 330); c.stroke();
+                    c.strokeStyle = '#1e3a8a'; c.beginPath();
+                    for (let x = -3.2; x <= 3.2; x += 0.05) {
+                        const px = 250 + x * 62;
+                        const py = 330 - Math.exp(-0.5 * x * x) * 240;
+                        if (x === -3.2) c.moveTo(px, py); else c.lineTo(px, py);
+                    }
+                    c.stroke();
+                } else if (type === 'unitCircle') {
+                    c.beginPath(); c.moveTo(250, 30); c.lineTo(250, 370); c.moveTo(80, 200); c.lineTo(420, 200); c.stroke();
+                    c.strokeStyle = '#1e3a8a'; c.beginPath(); c.arc(250, 200, 140, 0, Math.PI * 2); c.stroke();
+                }
+                p.bgImage = off.toDataURL('image/png');
+                stampsPopover.classList.add('hidden');
+                renderCurrentPage();
+            });
+        });
+
+        // --- Page Navigation & Sidebar ---
+        function navigateToPage(newIndex) {
+            if (newIndex < 0 || newIndex >= pages.length || newIndex === currentPageIndex) return;
+            const dir = newIndex > currentPageIndex ? 1 : -1;
+            canvasWrapper.style.opacity = '0';
+            canvasWrapper.style.transform = `translateX(${-dir * 20}px)`;
+            setTimeout(() => {
+                currentPageIndex = newIndex;
+                resizeCanvasFrame();
+                canvasWrapper.style.opacity = '1';
+                canvasWrapper.style.transform = 'translateX(0)';
+            }, 130);
+        }
+
+        document.getElementById('prevPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex - 1));
+        document.getElementById('nextPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex + 1));
+        function addNewPage() {
+            const p = createEmptyPage(bgTemplateSelect.value, pageSectionSelect.value || 'SAT');
+            pages.splice(currentPageIndex + 1, 0, p);
+            navigateToPage(currentPageIndex + 1);
+        }
+        document.getElementById('addPageBtn').addEventListener('click', addNewPage);
+        document.getElementById('sidebarAddPageBtn').addEventListener('click', addNewPage);
+        document.getElementById('deletePageBtn').addEventListener('click', () => {
+            if (pages.length <= 1) { showToast('At least one page is required'); return; }
+            pages.splice(currentPageIndex, 1);
+            currentPageIndex = Math.max(0, currentPageIndex - 1);
+            resizeCanvasFrame();
+        });
+
+        bgTemplateSelect.addEventListener('change', () => {
+            pages[currentPageIndex].bg = bgTemplateSelect.value;
+            renderCurrentPage();
+        });
+        pageTitleInput.addEventListener('input', () => {
+            pages[currentPageIndex].title = pageTitleInput.value;
+            renderPagesSidebar();
+        });
+        pageSectionSelect.addEventListener('change', () => {
+            pages[currentPageIndex].section = pageSectionSelect.value;
+            renderPagesSidebar();
+        });
+
+        document.getElementById('togglePagesSidebarBtn').addEventListener('click', () => {
+            pagesSidebar.classList.toggle('hidden');
+            pagesSidebar.classList.toggle('flex');
+            setTimeout(resizeCanvasFrame, 50);
+        });
+
+        function renderPagesSidebar() {
+            pagesSidebarList.innerHTML = '';
+            pages.forEach((p, idx) => {
+                if (activeSectionFilter !== 'All' && p.section !== activeSectionFilter) return;
+                const row = document.createElement('button');
+                row.className = `w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between transition ${idx === currentPageIndex ? 'bg-slate-900 text-white font-bold' : 'hover:bg-slate-100 text-slate-700'}`;
+                row.innerHTML = `<span class="truncate">${p.title || 'Page ' + (idx + 1)}</span><span class="text-[9px] opacity-70 ml-1">${p.section}</span>`;
+                row.addEventListener('click', () => navigateToPage(idx));
+                pagesSidebarList.appendChild(row);
+            });
+        }
+
+        document.querySelectorAll('.section-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeSectionFilter = btn.dataset.section;
+                document.querySelectorAll('.section-tab').forEach(b => {
+                    const active = b.dataset.section === activeSectionFilter;
+                    b.classList.toggle('bg-slate-900', active);
+                    b.classList.toggle('text-white', active);
+                    b.classList.toggle('text-slate-600', !active);
+                    b.classList.toggle('hover:bg-slate-200', !active);
+                });
+                renderPagesSidebar();
+            });
+        });
+
+        // --- Upload Image / Multi-page PDF (auto portrait/landscape!) ---
+        document.getElementById('fileUploadInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.type === 'application/pdf') {
+                showToast('Importing PDF pages...');
+                const buf = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const pdfPage = await pdf.getPage(i);
+                    const vp = pdfPage.getViewport({ scale: 2 });
+                    const off = document.createElement('canvas');
+                    off.width = vp.width; off.height = vp.height;
+                    await pdfPage.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+                    const isPortrait = vp.height > vp.width;
+                    const newP = createEmptyPage('blank', pageSectionSelect.value || 'SAT', isPortrait ? 1050 : 1400, isPortrait ? 1400 : 900);
+                    newP.title = `${file.name.replace(/\.pdf$/i, '')} p.${i}`;
+                    newP.bgImage = off.toDataURL('image/png');
+                    pages.splice(currentPageIndex + 1, 0, newP);
+                    currentPageIndex++;
+                }
+                resizeCanvasFrame();
+                showToast(`Imported ${pdf.numPages} PDF page(s)`);
+            } else {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    pages[currentPageIndex].bgImage = reader.result;
+                    renderCurrentPage();
+                    showToast('Image added to page');
+                };
+                reader.readAsDataURL(file);
+            }
+            e.target.value = '';
+        });
+
+        // --- Export PDF ---
+        document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
+            if (!window.jspdf) { showToast('PDF library not loaded'); return; }
+            showToast('Generating PDF...');
+            const { jsPDF } = window.jspdf;
+            let doc = null;
+
+            for (let i = 0; i < pages.length; i++) {
+                const p = pages[i];
+                const orient = p.height > p.width ? 'p' : 'l';
+                if (i === 0) doc = new jsPDF({ orientation: orient, unit: 'px', format: [p.width, p.height] });
+                else doc.addPage([p.width, p.height], orient);
+
+                const off = document.createElement('canvas');
+                off.width = p.width; off.height = p.height;
+                const ctx = off.getContext('2d');
+                drawBackgroundToContext(ctx, p.bg, p.width, p.height);
+
+                if (p.bgImage) {
+                    await new Promise(res => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const sc = Math.min(p.width / img.width, p.height / img.height);
+                            ctx.drawImage(img, (p.width - img.width * sc) / 2, (p.height - img.height * sc) / 2, img.width * sc, img.height * sc);
+                            res();
+                        };
+                        img.onerror = res;
+                        img.src = p.bgImage;
+                    });
+                }
+                p.strokes.forEach(s => drawStrokeToContext(ctx, s));
+                doc.addImage(off.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, p.width, p.height);
+            }
+            const dateStr = new Date().toISOString().slice(0, 10);
+            doc.save(`Kadir_${roomCode}_${dateStr}.pdf`);
+            showToast('PDF Downloaded!');
+        });
+
+        // --- Room & Copy Link ---
+        document.getElementById('copyLinkBtn').addEventListener('click', () => {
+            const link = `${location.origin}${location.pathname}?room=${roomCode}`;
+            navigator.clipboard?.writeText(link).then(() => showToast('Shareable link copied!')).catch(() => showToast('Room: ' + roomCode));
+        });
+        const roomModal = document.getElementById('roomModal');
+        document.getElementById('roomBtn').addEventListener('click', () => {
+            document.getElementById('roomCodeInput').value = roomCode;
+            roomModal.classList.remove('hidden'); roomModal.classList.add('flex');
+        });
+        document.getElementById('closeRoomModalBtn').addEventListener('click', () => { roomModal.classList.add('hidden'); roomModal.classList.remove('flex'); });
+        document.getElementById('joinRoomBtn').addEventListener('click', () => {
+            const val = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+            if (val) { roomCode = val; roomCodeDisplay.textContent = roomCode; document.getElementById('videoRoomLabel').textContent = roomCode; }
+            roomModal.classList.add('hidden'); roomModal.classList.remove('flex');
+            showToast('Switched to room ' + roomCode);
+        });
+        document.getElementById('newRoomBtn').addEventListener('click', () => {
+            roomCode = generateRoomCode();
+            roomCodeDisplay.textContent = roomCode;
+            document.getElementById('roomCodeInput').value = roomCode;
+            document.getElementById('videoRoomLabel').textContent = roomCode;
+            showToast('New room: ' + roomCode);
+        });
+
+        // --- SAT Practice Timer ---
+        let timerSeconds = 2100;
+        let timerInterval = null;
+        const timerDisplay = document.getElementById('timerDisplay');
+        function updateTimerDisplay() {
+            const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+            const s = String(timerSeconds % 60).padStart(2, '0');
+            timerDisplay.textContent = `${m}:${s}`;
+        }
+        document.getElementById('timerPresetSelect').addEventListener('change', (e) => {
+            clearInterval(timerInterval); timerInterval = null;
+            timerSeconds = parseInt(e.target.value, 10);
+            document.getElementById('timerToggleBtn').textContent = 'Start';
+            updateTimerDisplay();
+        });
+        document.getElementById('timerResetBtn').addEventListener('click', () => {
+            clearInterval(timerInterval); timerInterval = null;
+            timerSeconds = parseInt(document.getElementById('timerPresetSelect').value, 10);
+            document.getElementById('timerToggleBtn').textContent = 'Start';
+            updateTimerDisplay();
+        });
+        document.getElementById('timerToggleBtn').addEventListener('click', (e) => {
+            if (timerInterval) {
+                clearInterval(timerInterval); timerInterval = null; e.target.textContent = 'Start';
+            } else {
+                e.target.textContent = 'Pause';
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) { timerSeconds--; updateTimerDisplay(); }
+                    else { clearInterval(timerInterval); timerInterval = null; e.target.textContent = 'Start'; showToast("Time's up!"); }
+                }, 1000);
+            }
+        });
+
+        // --- Built-in Video Call (Multi-server Jitsi Iframe) ---
+        const videoPanel = document.getElementById('videoPanel');
+        const videoServerSelect = document.getElementById('videoServerSelect');
+        let jitsiApi = null;
+
+        function getVideoCallUrl() {
+            const base = videoServerSelect.value || 'https://meet.jit.si/';
+            return `${base}KadirStudio_${roomCode}#config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+        }
+
+        document.getElementById('videoToggleBtn').addEventListener('click', () => {
+            videoPanel.classList.toggle('hidden'); videoPanel.classList.toggle('flex');
+            setTimeout(resizeCanvasFrame, 50);
+        });
+        document.getElementById('closeVideoBtn').addEventListener('click', () => {
+            videoPanel.classList.add('hidden'); videoPanel.classList.remove('flex');
+            setTimeout(resizeCanvasFrame, 50);
+        });
+        document.getElementById('startCallBtn').addEventListener('click', () => {
+            const container = document.getElementById('jitsiContainer');
+            const url = getVideoCallUrl();
+            container.innerHTML = `<iframe src="${url}" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" allowfullscreen class="w-full h-full border-0 bg-black"></iframe>`;
+            showToast('Video call started');
+        });
+        document.getElementById('popOutCallBtn').addEventListener('click', () => {
+            window.open(getVideoCallUrl(), '_blank', 'noopener');
+        });
+        videoServerSelect.addEventListener('change', () => {
+            const container = document.getElementById('jitsiContainer');
+            if (container.querySelector('iframe')) {
+                container.innerHTML = `<iframe src="${getVideoCallUrl()}" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" allowfullscreen class="w-full h-full border-0 bg-black"></iframe>`;
+            }
+        });
+
+        // --- Calculator Drawer (TI-84 & Desmos) ---
+        const calcDrawer = document.getElementById('calcDrawer');
+        document.getElementById('calcBtn').addEventListener('click', () => {
+            calcDrawer.classList.toggle('hidden'); calcDrawer.classList.toggle('flex');
+        });
+        document.getElementById('closeCalcBtn').addEventListener('click', () => {
+            calcDrawer.classList.add('hidden'); calcDrawer.classList.remove('flex');
+        });
+        document.querySelectorAll('.calc-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const isTi = btn.dataset.calcTab === 'ti84';
+                document.getElementById('ti84Frame').classList.toggle('hidden', !isTi);
+                document.getElementById('desmosFrame').classList.toggle('hidden', isTi);
+                document.querySelectorAll('.calc-tab').forEach(b => {
+                    const active = b === btn;
+                    b.classList.toggle('bg-white', active); b.classList.toggle('text-slate-900', active);
+                    b.classList.toggle('bg-slate-700', !active); b.classList.toggle('text-white', !active);
+                });
+            });
+        });
+        // Drag calculator
+        const calcHandle = document.getElementById('calcDragHandle');
+        let draggingCalc = false, cx = 0, cy = 0;
+        calcHandle.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button')) return;
+            draggingCalc = true; cx = e.clientX - calcDrawer.offsetLeft; cy = e.clientY - calcDrawer.offsetTop;
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!draggingCalc) return;
+            calcDrawer.style.left = (e.clientX - cx) + 'px';
+            calcDrawer.style.top = (e.clientY - cy) + 'px';
+            calcDrawer.style.right = 'auto';
+        });
+        window.addEventListener('pointerup', () => draggingCalc = false);
+
+        // --- Media Repository & Video Overlay ---
+        const mediaDrawer = document.getElementById('mediaDrawer');
+        const mediaList = document.getElementById('mediaList');
+        const videoOverlay = document.getElementById('videoPlayerOverlay');
+        const overlayVideoEl = document.getElementById('overlayVideoEl');
+
+        document.getElementById('mediaBtn').addEventListener('click', () => { mediaDrawer.classList.toggle('hidden'); mediaDrawer.classList.toggle('flex'); });
+        document.getElementById('closeMediaBtn').addEventListener('click', () => { mediaDrawer.classList.add('hidden'); mediaDrawer.classList.remove('flex'); });
+        document.getElementById('closeVideoPlayerBtn').addEventListener('click', () => { overlayVideoEl.pause(); videoOverlay.classList.add('hidden'); videoOverlay.classList.remove('flex'); });
+
+        document.getElementById('mediaUploadInput').addEventListener('change', (e) => {
+            Array.from(e.target.files).forEach(f => {
+                mediaItems.push({ name: f.name, type: f.type, url: URL.createObjectURL(f) });
+            });
+            renderMediaList();
+            e.target.value = '';
+        });
+
+        function renderMediaList() {
+            if (!mediaItems.length) return;
+            mediaList.innerHTML = '';
+            mediaItems.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 font-medium truncate flex items-center gap-2';
+                btn.textContent = (item.type.startsWith('video') ? '🎬 ' : '🖼️ ') + item.name;
+                btn.addEventListener('click', () => {
+                    if (item.type.startsWith('video')) {
+                        document.getElementById('videoPlayerTitle').textContent = item.name;
+                        overlayVideoEl.src = item.url;
+                        videoOverlay.classList.remove('hidden'); videoOverlay.classList.add('flex');
+                    } else {
+                        pages[currentPageIndex].bgImage = item.url;
+                        renderCurrentPage();
+                        showToast('Placed image on board');
+                    }
+                });
+                mediaList.appendChild(btn);
+            });
+        }
+
+        document.getElementById('snapshotFrameBtn').addEventListener('click', () => {
+            if (!overlayVideoEl.videoWidth) { showToast('Play video first'); return; }
+            const off = document.createElement('canvas');
+            off.width = overlayVideoEl.videoWidth; off.height = overlayVideoEl.videoHeight;
+            off.getContext('2d').drawImage(overlayVideoEl, 0, 0);
+            pages[currentPageIndex].bgImage = off.toDataURL('image/png');
+            renderCurrentPage();
+            showToast('Frame snapped to board!');
+        });
+
+        // --- Reference & Calendar Modals ---
+        const refModal = document.getElementById('refModal');
+        document.getElementById('refBtn').addEventListener('click', () => { refModal.classList.remove('hidden'); refModal.classList.add('flex'); });
+        document.getElementById('closeRefBtn').addEventListener('click', () => { refModal.classList.add('hidden'); refModal.classList.remove('flex'); });
+
+        const calendarModal = document.getElementById('calendarModal');
+        const lessonList = document.getElementById('lessonList');
+        let lessons = JSON.parse(localStorage.getItem('tutorboard_lessons') || '[]');
+        document.getElementById('calendarBtn').addEventListener('click', () => { renderLessons(); calendarModal.classList.remove('hidden'); calendarModal.classList.add('flex'); });
+        document.getElementById('closeCalendarBtn').addEventListener('click', () => { calendarModal.classList.add('hidden'); calendarModal.classList.remove('flex'); });
+
+        document.getElementById('lessonForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            lessons.push({
+                id: Date.now(),
+                student: document.getElementById('lessonStudent').value.trim(),
+                subject: document.getElementById('lessonSubject').value,
+                date: document.getElementById('lessonDate').value,
+                time: document.getElementById('lessonTime').value,
+                room: generateRoomCode()
+            });
+            lessons.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+            localStorage.setItem('tutorboard_lessons', JSON.stringify(lessons));
+            e.target.reset();
+            renderLessons();
+        });
+
+        function renderLessons() {
+            lessonList.innerHTML = lessons.length ? '' : '<p class="text-center text-slate-400 py-4">No scheduled lessons yet.</p>';
+            lessons.forEach(l => {
+                const div = document.createElement('div');
+                div.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2';
+                div.innerHTML = `
+                    <div>
+                        <div class="font-bold text-slate-900">${l.student} <span class="font-normal text-slate-500">(${l.subject})</span></div>
+                        <div class="text-[11px] text-slate-500">${l.date} at ${l.time} &bull; Room <span class="font-mono font-bold">${l.room}</span></div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button class="join-lesson px-2 py-1 rounded bg-slate-900 text-white font-semibold">Join</button>
+                        <button class="copy-lesson px-2 py-1 rounded bg-blue-50 text-blue-700 font-semibold">Link</button>
+                        <button class="del-lesson px-2 py-1 rounded bg-red-50 text-red-600 font-semibold">&times;</button>
+                    </div>`;
+                div.querySelector('.join-lesson').addEventListener('click', () => {
+                    roomCode = l.room; roomCodeDisplay.textContent = roomCode; document.getElementById('videoRoomLabel').textContent = roomCode;
+                    calendarModal.classList.add('hidden'); calendarModal.classList.remove('flex');
+                    showToast('Joined ' + l.student + "'s session");
+                });
+                div.querySelector('.copy-lesson').addEventListener('click', () => {
+                    const url = `${location.origin}${location.pathname}?room=${l.room}`;
+                    navigator.clipboard?.writeText(url).then(() => showToast('Invite link copied!'));
+                });
+                div.querySelector('.del-lesson').addEventListener('click', () => {
+                    lessons = lessons.filter(x => x.id !== l.id);
+                    localStorage.setItem('tutorboard_lessons', JSON.stringify(lessons));
+                    renderLessons();
+                });
+                lessonList.appendChild(div);
+            });
+        }
+
+        // --- End Session & Auto-Save PDF to Student Folder ---
+        async function buildCurrentPdfBlobAndName(studentName, subjectName) {
+            if (!window.jspdf) throw new Error('PDF library not loaded');
+            const { jsPDF } = window.jspdf;
+            let doc = null;
+
+            for (let i = 0; i < pages.length; i++) {
+                const p = pages[i];
+                const orient = p.height > p.width ? 'p' : 'l';
+                if (i === 0) doc = new jsPDF({ orientation: orient, unit: 'px', format: [p.width, p.height] });
+                else doc.addPage([p.width, p.height], orient);
+
+                const off = document.createElement('canvas');
+                off.width = p.width; off.height = p.height;
+                const ctx = off.getContext('2d');
+                drawBackgroundToContext(ctx, p.bg, p.width, p.height);
+
+                if (p.bgImage) {
+                    await new Promise(res => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const sc = Math.min(p.width / img.width, p.height / img.height);
+                            ctx.drawImage(img, (p.width - img.width * sc) / 2, (p.height - img.height * sc) / 2, img.width * sc, img.height * sc);
+                            res();
+                        };
+                        img.onerror = res;
+                        img.src = p.bgImage;
+                    });
+                }
+                p.strokes.forEach(s => drawStrokeToContext(ctx, s));
+                doc.addImage(off.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, p.width, p.height);
+            }
+
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const safeStudent = (studentName || 'Session').replace(/[^a-z0-9_-]/gi, '_');
+            const safeSubject = (subjectName || '').replace(/[^a-z0-9_-]/gi, '_');
+            const fileName = safeSubject
+                ? `${safeStudent}_${safeSubject}_${dateStr}_${roomCode}.pdf`
+                : `${safeStudent}_${dateStr}_${roomCode}.pdf`;
+            return { doc, blob: doc.output('blob'), fileName, safeStudent };
+        }
+
+        let rootSaveDirHandle = null;
+
+        document.getElementById('endSessionBtn').addEventListener('click', async () => {
+            const currentIdx = lessons.findIndex(l => l.room === roomCode);
+            const currentLesson = currentIdx >= 0 ? lessons[currentIdx] : null;
+            const studentName = currentLesson ? currentLesson.student : `Room_${roomCode}`;
+            const subjectName = currentLesson ? currentLesson.subject : '';
+
+            showToast(`Saving ${studentName}'s notes...`);
+            try {
+                const { doc, blob, fileName, safeStudent } = await buildCurrentPdfBlobAndName(studentName, subjectName);
+
+                // Save directly into a subfolder named after the student (Chrome / Edge)
+                if ('showDirectoryPicker' in window) {
+                    try {
+                        if (!rootSaveDirHandle) {
+                            rootSaveDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                        }
+                        const studentDir = await rootSaveDirHandle.getDirectoryHandle(safeStudent, { create: true });
+                        const fileHandle = await studentDir.getFileHandle(fileName, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(blob);
+                        await writable.close();
+                        showToast(`Saved to folder "${safeStudent}/${fileName}"`);
+                    } catch (fsErr) {
+                        // Fallback to standard download if user cancels folder picker
+                        doc.save(fileName);
+                        showToast(`Downloaded ${fileName}`);
+                    }
+                } else {
+                    doc.save(fileName);
+                    showToast(`Downloaded ${fileName}`);
+                }
+            } catch (err) {
+                showToast('Could not export PDF');
+                console.error(err);
+            }
+
+            // Disconnect current video call cleanly
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (e) {}
+                jitsiApi = null;
+                document.getElementById('jitsiContainer').innerHTML =
+                    'Click <strong class="text-white mx-1">Start / Join</strong> to launch your built-in video call synced to this room code.';
+            }
+
+            // Move to the next scheduled lesson (or start a fresh room)
+            const nextLesson = currentIdx >= 0 && currentIdx + 1 < lessons.length
+                ? lessons[currentIdx + 1]
+                : (currentIdx === -1 && lessons.length > 0 ? lessons[0] : null);
+
+            pages = [];
+            if (nextLesson) {
+                roomCode = nextLesson.room;
+                const sec = nextLesson.subject === 'Calculus' ? 'Calc'
+                    : nextLesson.subject === 'Economics' ? 'Econ'
+                    : nextLesson.subject === 'Statistics' ? 'Stats' : 'SAT';
+                pages.push(createEmptyPage('grid', sec, 1400, 900));
+                showToast(`Moved to next session: ${nextLesson.student} (${nextLesson.time})`);
+            } else {
+                roomCode = generateRoomCode();
+                pages.push(createEmptyPage('grid', 'SAT', 1400, 900));
+                showToast('Session ended. Ready on a fresh room!');
+            }
+
+            roomCodeDisplay.textContent = roomCode;
+            document.getElementById('videoRoomLabel').textContent = roomCode;
+            currentPageIndex = 0;
+            resizeCanvasFrame();
+        });
+
+        // --- Init ---
+        lucide.createIcons();
+        resizeCanvasFrame();
+    </script>
+</body>
+</html>
