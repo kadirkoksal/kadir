@@ -178,9 +178,9 @@
 
             <!-- Continuous Vertical Scroll Pages Container -->
             <div id="pagesContainer" class="w-full flex flex-col items-center gap-4 pb-24">
-                <div id="prevPagePeekWrap" class="hidden w-full max-w-4xl flex flex-col items-center opacity-90 cursor-pointer hover:opacity-100 transition" title="Tap to go to previous page">
-                    <div class="relative w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="prevPagePeekCanvas" class="w-full h-auto block"></canvas>
+                <div id="prevPagePeekWrap" class="hidden w-full flex flex-col items-center opacity-95 cursor-pointer hover:opacity-100 transition shrink-0" title="Tap to go to previous page">
+                    <div class="relative w-full h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                        <canvas id="prevPagePeekCanvas" class="w-full h-full block"></canvas>
                         <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Above — Tap to Open</span>
                     </div>
                 </div>
@@ -194,9 +194,9 @@
                         class="hidden absolute z-20 bg-white/95 border border-blue-500 rounded-md px-2 py-1 text-slate-900 shadow-md outline-none min-w-[140px]" />
                 </div>
 
-                <div id="nextPagePeekWrap" class="hidden w-full max-w-4xl flex flex-col items-center opacity-90 cursor-pointer hover:opacity-100 transition" title="Tap to go to next page">
-                    <div class="relative w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="nextPagePeekCanvas" class="w-full h-auto block"></canvas>
+                <div id="nextPagePeekWrap" class="hidden w-full flex flex-col items-center opacity-95 cursor-pointer hover:opacity-100 transition shrink-0" title="Tap to go to next page">
+                    <div class="relative w-full h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                        <canvas id="nextPagePeekCanvas" class="w-full h-full block"></canvas>
                         <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Below — Tap to Open</span>
                     </div>
                 </div>
@@ -860,7 +860,10 @@
             }
             const p = pages[idx];
             wrap.classList.remove('hidden');
-            wrap.style.maxWidth = canvasWrapper.style.width || '';
+            // Match the exact full rendered dimensions of the main page so nothing is clipped
+            wrap.style.width = Math.round(p.width * currentScale) + 'px';
+            wrap.style.height = Math.round(p.height * currentScale) + 'px';
+            wrap.style.maxWidth = 'none';
             targetCanvas.width = p.width;
             targetCanvas.height = p.height;
 
