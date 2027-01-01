@@ -206,15 +206,6 @@
                         <button id="undoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Undo"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
                         <button id="redoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Redo"><i data-lucide="redo-2" class="w-4 h-4"></i></button>
                         <button id="clearPageBtn" class="p-2 rounded-full text-red-500 hover:bg-red-50 transition shrink-0" title="Clear Page"><i data-lucide="trash" class="w-4 h-4"></i></button>
-                        <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
-                        <button id="stickyPrevPageBtn" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-700 transition shrink-0" title="Previous Page">
-                            <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <span id="stickyPageIndicator" class="text-[11px] font-bold text-slate-800 px-1 min-w-[38px] text-center shrink-0">1 / 1</span>
-                        <button id="stickyNextPageBtn" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-700 transition shrink-0" title="Next Page">
-                            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button id="stickyAddPageBtn" class="p-2 rounded-full text-slate-900 hover:bg-slate-100 transition shrink-0" title="Add New Page"><i data-lucide="file-plus" class="w-4 h-4"></i></button>
                     </div>
                     <!-- Select Mode Sub-Toolbar (Rectangle / Lasso) -->
                     <div id="selectModeBar" class="hidden flex items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-lg px-2 py-1">
@@ -227,6 +218,20 @@
                             <span>Lasso</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- Page Nav Pill -->
+                <div class="flex items-center gap-0.5 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-sm shrink-0">
+                    <button id="stickyPrevPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Previous Page">
+                        <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <span id="stickyPageIndicator" class="text-[11px] font-bold text-slate-800 px-1 min-w-[38px] text-center">1 / 1</span>
+                    <button id="stickyNextPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Next Page">
+                        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button id="stickyAddPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-900 transition" title="Add New Page">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    </button>
                 </div>
             </div>
 
@@ -1796,7 +1801,22 @@
 
         // --- Init ---
         lucide.createIcons();
-        setZenMode(false);
+        setZenMode(true);
+        function tryNativeFullscreenOnGesture() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (!isFs && isZenFullscreen) {
+                const el = document.documentElement;
+                const req = el.requestFullscreen
+                    ? el.requestFullscreen({ navigationUI: 'hide' })
+                    : (el.webkitRequestFullscreen ? Promise.resolve(el.webkitRequestFullscreen()) : Promise.reject());
+                req.then(() => {
+                    window.removeEventListener('click', tryNativeFullscreenOnGesture);
+                    window.removeEventListener('touchend', tryNativeFullscreenOnGesture);
+                }).catch(() => {});
+            }
+        }
+        window.addEventListener('click', tryNativeFullscreenOnGesture, { passive: true });
+        window.addEventListener('touchend', tryNativeFullscreenOnGesture, { passive: true });
         resizeCanvasFrame();
         connectRoomSync();
     </script>
