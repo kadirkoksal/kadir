@@ -28,6 +28,11 @@
         #canvas-wrapper canvas {
             touch-action: none;
         }
+        /* Smooth scrolling when zoomed in on tablet or desktop */
+        #whiteboardArea {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -106,15 +111,15 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
-            <button id="fullscreenBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition" title="Toggle Full Screen (Tablet Mode)">
+            <button id="fullscreenBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition shrink-0" title="Toggle Full Screen (Tablet Mode)">
                 <i id="fullscreenIcon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-                <span id="fullscreenLabel" class="hidden xl:inline">Full</span>
+                <span id="fullscreenLabel">Full</span>
             </button>
-            <button id="calcBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition" title="TI-84 / Desmos Calculator">
+            <button id="calcBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition shrink-0" title="TI-84 / Desmos Calculator">
                 <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
-                <span class="hidden xl:inline">Calc</span>
+                <span class="hidden sm:inline">Calc</span>
             </button>
-            <button id="downloadPdfBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition" title="Export all pages to PDF">
+            <button id="downloadPdfBtn" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white shadow-sm transition shrink-0" title="Export all pages to PDF">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">PDF</span>
             </button>
@@ -200,23 +205,23 @@
             </button>
 
             <!-- Floating Tool Dock -->
-            <div class="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[92%] flex flex-col items-center gap-2">
-                <!-- Select Mode Sub-Toolbar (Lasso / Rectangle) -->
+            <div id="floatingToolDock" class="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[92%] flex flex-col items-center gap-2">
+                <!-- Select Mode Sub-Toolbar (Rectangle / Lasso) -->
                 <div id="selectModeBar" class="hidden flex items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-lg px-2 py-1">
-                    <button id="selectLassoBtn" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 transition" title="Lasso Select">
-                        <i data-lucide="lasso" class="w-3.5 h-3.5"></i>
-                        <span>Lasso</span>
-                    </button>
-                    <button id="selectRectBtn" class="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 transition" title="Rectangle Select">
+                    <button id="selectRectBtn" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 transition" title="Rectangle Select">
                         <i data-lucide="box-select" class="w-3.5 h-3.5"></i>
                         <span>Rect</span>
                     </button>
+                    <button id="selectLassoBtn" class="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 transition" title="Lasso Select">
+                        <i data-lucide="lasso" class="w-3.5 h-3.5"></i>
+                        <span>Lasso</span>
+                    </button>
                 </div>
-                <div class="flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-3 sm:px-3.5 py-2 overflow-x-auto no-scrollbar">
-                    <button data-tool="select" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Select (Lasso / Rectangle)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
-                    <button data-tool="pen" class="tool-btn active p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Pen"><i data-lucide="pen" class="w-4 h-4"></i></button>
-                    <button data-tool="highlighter" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Highlighter"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
-                    <button data-tool="eraser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Eraser"><i data-lucide="eraser" class="w-4 h-4"></i></button>
+                <div class="flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-2 sm:px-3 py-2 overflow-x-auto no-scrollbar">
+                    <div id="toolbarDragHandle" class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing touch-none shrink-0" title="Drag to move toolbar">
+                        <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                    </div>
+                    <button data-tool="select" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Select (Rectangle / Lasso)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
                     <button data-tool="line" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Line"><i data-lucide="minus" class="w-4 h-4"></i></button>
                     <button data-tool="rect" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Rectangle"><i data-lucide="square" class="w-4 h-4"></i></button>
                     <button data-tool="circle" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Circle"><i data-lucide="circle" class="w-4 h-4"></i></button>
@@ -248,9 +253,15 @@
                     <button data-calc-tab="ti84" class="calc-tab px-2.5 py-1 rounded-md bg-white text-slate-900 text-[11px] font-bold transition">TI-84</button>
                     <button data-calc-tab="desmos" class="calc-tab px-2.5 py-1 rounded-md bg-slate-700 text-white text-[11px] font-bold transition">Desmos</button>
                 </div>
-                <button id="closeCalcBtn" class="p-1 rounded hover:bg-slate-700 text-slate-300" title="Close Calculator">
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </button>
+                <div class="flex items-center gap-1">
+                    <button id="restartTi84Btn" class="px-2 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-semibold flex items-center gap-1 transition" title="Restart TI-84 Calculator">
+                        <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                        <span>Restart</span>
+                    </button>
+                    <button id="closeCalcBtn" class="p-1 rounded hover:bg-slate-700 text-slate-300" title="Close Calculator">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
             </div>
             <div class="flex-1 p-2.5 flex flex-col overflow-hidden bg-slate-900">
                 <div id="ti84FrameWrap" class="flex-1 rounded-xl overflow-hidden border border-slate-700 bg-white">
@@ -259,7 +270,6 @@
                 <div id="desmosFrameWrap" class="hidden flex-1 rounded-xl overflow-hidden border border-slate-700 bg-white">
                     <iframe id="desmosFrame" src="https://www.desmos.com/calculator" class="w-full h-full border-0"></iframe>
                 </div>
-                <p class="mt-2 text-[10px] text-slate-400 text-center">Tip: Click <strong class="text-slate-200">Share Screen</strong> in the Video panel so your student sees this calculator next to the board.</p>
             </div>
         </aside>
     </div>
@@ -348,7 +358,7 @@
         let currentStroke = null;
         let laserTrail = [];
         let selectedStrokeIndices = [];
-        let selectShapeMode = 'lasso'; // 'lasso' | 'rect'
+        let selectShapeMode = 'rect'; // 'rect' | 'lasso'
         let selectDragMode = null; // 'move' | 'resize' | 'lasso' | 'rect'
         let selectRegionPoints = [];
         let dragStartPt = null;
@@ -414,6 +424,15 @@
             canvasWrapper.style.width = dispW + 'px';
             canvasWrapper.style.height = dispH + 'px';
 
+            // When zoomed wider than the viewport, align left so horizontal scrolling reaches both edges
+            const pagesContainer = document.getElementById('pagesContainer');
+            if (pagesContainer) {
+                const isOverflowingX = dispW > availW;
+                pagesContainer.classList.toggle('items-start', isOverflowingX);
+                pagesContainer.classList.toggle('items-center', !isOverflowingX);
+                pagesContainer.style.width = isOverflowingX ? (dispW + 16) + 'px' : '100%';
+            }
+
             [bgCanvas, mainCanvas, previewCanvas, laserCanvas].forEach(c => {
                 if (c.width !== page.width || c.height !== page.height) {
                     c.width = page.width;
@@ -448,6 +467,13 @@
                 zoomMode = Math.max(0.3, Math.min(2.5, (zoomMode === 'fit' ? currentScale : zoomMode) + delta));
                 resizeCanvasFrame();
                 return;
+            }
+            // Normal vertical scrolling when zoomed in
+            if (Math.abs(e.deltaY) > 0 && whiteboardArea.scrollHeight > whiteboardArea.clientHeight + 2) {
+                whiteboardArea.scrollTop += e.deltaY;
+            }
+            if (Math.abs(e.deltaX) > 0 && whiteboardArea.scrollWidth > whiteboardArea.clientWidth + 2) {
+                whiteboardArea.scrollLeft += e.deltaX;
             }
             const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
             if (currentPageIndex === pages.length - 1 && atBottom && e.deltaY > 0) {
@@ -1279,8 +1305,47 @@
 
         function updateSelectModeButtons() {
             const isLasso = selectShapeMode === 'lasso';
-            selectLassoBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ' + (isLasso ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100');
             selectRectBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ' + (!isLasso ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100');
+            selectLassoBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ' + (isLasso ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100');
+        }
+        selectLassoBtn.addEventListener('click', () => { selectShapeMode = 'lasso'; updateSelectModeButtons(); });
+        selectRectBtn.addEventListener('click', () => { selectShapeMode = 'rect'; updateSelectModeButtons(); });
+
+        // --- Draggable Floating Toolbar ---
+        const floatingToolDock = document.getElementById('floatingToolDock');
+        const toolbarDragHandle = document.getElementById('toolbarDragHandle');
+        if (floatingToolDock && toolbarDragHandle) {
+            let draggingDock = false;
+            let dockStartX = 0, dockStartY = 0, dockInitLeft = 0, dockInitTop = 0;
+
+            toolbarDragHandle.addEventListener('pointerdown', (e) => {
+                draggingDock = true;
+                toolbarDragHandle.setPointerCapture(e.pointerId);
+                const rect = floatingToolDock.getBoundingClientRect();
+                floatingToolDock.style.left = rect.left + 'px';
+                floatingToolDock.style.top = rect.top + 'px';
+                floatingToolDock.style.bottom = 'auto';
+                floatingToolDock.style.transform = 'none';
+                dockStartX = e.clientX;
+                dockStartY = e.clientY;
+                dockInitLeft = rect.left;
+                dockInitTop = rect.top;
+                e.preventDefault();
+            });
+
+            toolbarDragHandle.addEventListener('pointermove', (e) => {
+                if (!draggingDock) return;
+                const dx = e.clientX - dockStartX;
+                const dy = e.clientY - dockStartY;
+                const maxLeft = Math.max(0, window.innerWidth - floatingToolDock.offsetWidth);
+                const maxTop = Math.max(0, window.innerHeight - floatingToolDock.offsetHeight);
+                floatingToolDock.style.left = Math.min(maxLeft, Math.max(0, dockInitLeft + dx)) + 'px';
+                floatingToolDock.style.top = Math.min(maxTop, Math.max(0, dockInitTop + dy)) + 'px';
+            });
+
+            const stopDockDrag = () => { draggingDock = false; };
+            toolbarDragHandle.addEventListener('pointerup', stopDockDrag);
+            toolbarDragHandle.addEventListener('pointercancel', stopDockDrag);
         }
         selectLassoBtn.addEventListener('click', () => { selectShapeMode = 'lasso'; updateSelectModeButtons(); });
         selectRectBtn.addEventListener('click', () => { selectShapeMode = 'rect'; updateSelectModeButtons(); });
@@ -1478,6 +1543,37 @@
             e.target.value = '';
         });
 
+        // --- Paste Screenshot / Image from Clipboard (Ctrl+V / Cmd+V) ---
+        window.addEventListener('paste', (e) => {
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.startsWith('image/')) {
+                    const file = items[i].getAsFile();
+                    if (!file) continue;
+                    e.preventDefault();
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const isPortrait = img.height > img.width;
+                            const newP = createEmptyPage('blank', 'SAT', isPortrait ? 1050 : 1400, isPortrait ? 1400 : 900);
+                            newP.title = 'Pasted Screenshot';
+                            newP.bgImage = reader.result;
+                            pages.splice(currentPageIndex + 1, 0, newP);
+                            currentPageIndex++;
+                            resizeCanvasFrame();
+                            broadcast({ type: 'syncState', pages, currentPageIndex });
+                            showToast('Screenshot pasted as new page');
+                        };
+                        img.src = reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                    break;
+                }
+            }
+        });
+
         // --- Export PDF ---
         document.getElementById('downloadPdfBtn').addEventListener('click', async () => {
             if (!window.jspdf) { showToast('PDF library not loaded'); return; }
@@ -1598,6 +1694,13 @@
 
         document.getElementById('calcBtn').addEventListener('click', toggleCalcDrawer);
         if (zenCalcBtn) zenCalcBtn.addEventListener('click', toggleCalcDrawer);
+        document.getElementById('restartTi84Btn').addEventListener('click', () => {
+            const frame = document.getElementById('ti84Frame');
+            if (frame) {
+                frame.src = frame.src;
+                showToast('Restarting TI-84...');
+            }
+        });
         document.getElementById('closeCalcBtn').addEventListener('click', () => {
             calcDrawer.classList.add('hidden');
             calcDrawer.classList.remove('flex');
