@@ -1435,13 +1435,29 @@
         });
 
         // --- Page Navigation ---
-        function navigateToPage(newIndex) {
+        function navigateToPage(newIndex, hidePeeks = false) {
             if (newIndex < 0 || newIndex >= pages.length) return;
             currentPageIndex = newIndex;
             selectedStrokeIndices = [];
             updatePageIndicators();
+            if (hidePeeks) {
+                if (prevPagePeekWrap) prevPagePeekWrap.classList.add('hidden');
+                if (nextPagePeekWrap) nextPagePeekWrap.classList.add('hidden');
+            }
             resizeCanvasFrame();
-            whiteboardArea.scrollTop = Math.max(0, canvasWrapper.offsetTop - 16);
+            if (hidePeeks) {
+                if (prevPagePeekWrap) prevPagePeekWrap.classList.add('hidden');
+                if (nextPagePeekWrap) nextPagePeekWrap.classList.add('hidden');
+                whiteboardArea.scrollTop = 0;
+            } else {
+                whiteboardArea.scrollTop = Math.max(0, canvasWrapper.offsetTop - 16);
+            }
+        }
+
+        function addNewPage() {
+            const p = createEmptyPage(bgTemplateSelect.value, 'SAT');
+            pages.splice(currentPageIndex + 1, 0, p);
+            navigateToPage(currentPageIndex + 1, true);
         }
 
         function addNewPage() {
