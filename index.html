@@ -161,30 +161,14 @@
                     <button id="stickyNextPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Next Page">
                         <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                     </button>
-                </div>
-                <div class="flex items-center gap-0.5 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-sm shrink-0">
-                    <button id="zoomOutBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Zoom Out">
-                        <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
-                    </button>
-                    <span id="zoomLevelDisplay" class="text-[11px] font-mono font-bold text-slate-800 px-1 min-w-[38px] text-center">Fit</span>
-                    <button id="zoomInBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Zoom In">
-                        <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
-                    </button>
-                    <button id="fitScreenBtn" class="px-2 py-0.5 ml-0.5 rounded-full bg-slate-900 hover:bg-slate-700 text-[10px] font-bold text-white transition" title="Fit Page to Screen">
-                        Fit
+                    <button id="stickyAddPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-900 transition" title="Add New Page">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
             </div>
 
-            <!-- Continuous Vertical Scroll Pages Container -->
+            <!-- Single Page Container -->
             <div id="pagesContainer" class="w-full flex flex-col items-center gap-4 pb-24">
-                <div id="prevPagePeekWrap" class="hidden w-full flex flex-col items-center opacity-95 cursor-pointer hover:opacity-100 transition shrink-0" title="Tap to go to previous page">
-                    <div class="relative w-full h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="prevPagePeekCanvas" class="w-full h-full block"></canvas>
-                        <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Above — Tap to Open</span>
-                    </div>
-                </div>
-
                 <div id="canvas-wrapper" class="page-transition relative bg-white rounded-2xl shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-slate-200/70 overflow-hidden flex items-center justify-center shrink-0">
                     <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
                     <canvas id="mainCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
@@ -192,13 +176,6 @@
                     <canvas id="laserCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
                     <input id="floatingTextInput" type="text" placeholder="Type & press Enter"
                         class="hidden absolute z-20 bg-white/95 border border-blue-500 rounded-md px-2 py-1 text-slate-900 shadow-md outline-none min-w-[140px]" />
-                </div>
-
-                <div id="nextPagePeekWrap" class="hidden w-full flex flex-col items-center opacity-95 cursor-pointer hover:opacity-100 transition shrink-0" title="Tap to go to next page">
-                    <div class="relative w-full h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="nextPagePeekCanvas" class="w-full h-full block"></canvas>
-                        <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Below — Tap to Open</span>
-                    </div>
                 </div>
             </div>
 
@@ -355,12 +332,6 @@
 
         const roomCodeDisplay = document.getElementById('roomCodeDisplay');
         const pageIndicator = document.getElementById('pageIndicator');
-        const prevPagePeekWrap = document.getElementById('prevPagePeekWrap');
-        const prevPagePeekCanvas = document.getElementById('prevPagePeekCanvas');
-        const prevPagePeekCtx = prevPagePeekCanvas ? prevPagePeekCanvas.getContext('2d') : null;
-        const nextPagePeekWrap = document.getElementById('nextPagePeekWrap');
-        const nextPagePeekCanvas = document.getElementById('nextPagePeekCanvas');
-        const nextPagePeekCtx = nextPagePeekCanvas ? nextPagePeekCanvas.getContext('2d') : null;
         const pageTitleInput = document.getElementById('pageTitleInput');
         const bgTemplateSelect = document.getElementById('bgTemplateSelect');
         const zoomLevelDisplay = document.getElementById('zoomLevelDisplay');
@@ -440,10 +411,10 @@
 
             if (zoomMode === 'fit') {
                 currentScale = Math.min(availW / page.width, availH / page.height, 1.2);
-                zoomLevelDisplay.textContent = 'Fit';
+                if (zoomLevelDisplay) zoomLevelDisplay.textContent = 'Fit';
             } else {
                 currentScale = zoomMode;
-                zoomLevelDisplay.textContent = Math.round(currentScale * 100) + '%';
+                if (zoomLevelDisplay) zoomLevelDisplay.textContent = Math.round(currentScale * 100) + '%';
             }
 
             const dispW = Math.round(page.width * currentScale);
@@ -470,22 +441,29 @@
 
         window.addEventListener('resize', resizeCanvasFrame);
 
-        document.getElementById('zoomInBtn').addEventListener('click', () => {
-            zoomMode = Math.min(2.5, (zoomMode === 'fit' ? currentScale : zoomMode) + 0.15);
-            resizeCanvasFrame();
-        });
-        document.getElementById('zoomOutBtn').addEventListener('click', () => {
-            zoomMode = Math.max(0.3, (zoomMode === 'fit' ? currentScale : zoomMode) - 0.15);
-            resizeCanvasFrame();
-        });
-        document.getElementById('fitScreenBtn').addEventListener('click', () => {
-            zoomMode = 'fit';
-            resizeCanvasFrame();
-        });
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const fitScreenBtn = document.getElementById('fitScreenBtn');
+        if (zoomInBtn) {
+            zoomInBtn.addEventListener('click', () => {
+                zoomMode = Math.min(2.5, (zoomMode === 'fit' ? currentScale : zoomMode) + 0.15);
+                resizeCanvasFrame();
+            });
+        }
+        if (zoomOutBtn) {
+            zoomOutBtn.addEventListener('click', () => {
+                zoomMode = Math.max(0.3, (zoomMode === 'fit' ? currentScale : zoomMode) - 0.15);
+                resizeCanvasFrame();
+            });
+        }
+        if (fitScreenBtn) {
+            fitScreenBtn.addEventListener('click', () => {
+                zoomMode = 'fit';
+                resizeCanvasFrame();
+            });
+        }
 
-        // Ctrl/Cmd + wheel zoom, and scroll-down at bottom of last page to auto-add a new page
-        let autoAddCooldown = 0;
-        let wheelOverscroll = 0;
+        // Ctrl/Cmd + wheel zoom only
         whiteboardArea.addEventListener('wheel', (e) => {
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
@@ -500,28 +478,12 @@
             if (Math.abs(e.deltaX) > 0 && whiteboardArea.scrollWidth > whiteboardArea.clientWidth + 2) {
                 whiteboardArea.scrollLeft += e.deltaX;
             }
-            const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
-            if (currentPageIndex === pages.length - 1 && atBottom && e.deltaY > 0) {
-                wheelOverscroll += e.deltaY;
-                const now = Date.now();
-                if (wheelOverscroll > 180 && now - autoAddCooldown > 900) {
-                    autoAddCooldown = now;
-                    wheelOverscroll = 0;
-                    addNewPage();
-                    showToast('Added new page');
-                }
-            } else if (e.deltaY < 0) {
-                wheelOverscroll = 0;
-            }
         }, { passive: false });
 
-        // Touch drag-to-scroll anywhere on the active canvas (keeps S Pen touch-action: none!)
-        // Plus pull-up at bottom of last page to auto-add a new page
-        let touchStartY = null;
+        // Touch drag-to-scroll when zoomed in (keeps S Pen touch-action: none!)
         let touchLastY = null;
         whiteboardArea.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
-                touchStartY = e.touches[0].clientY;
                 touchLastY = e.touches[0].clientY;
             }
         }, { passive: true });
@@ -530,23 +492,12 @@
             const y = e.touches[0].clientY;
             const dy = touchLastY - y;
             touchLastY = y;
-            // Scroll the whiteboard container directly even when the finger starts on the canvas
             if (whiteboardArea.scrollHeight > whiteboardArea.clientHeight + 2) {
                 whiteboardArea.scrollTop += dy;
             }
         }, { passive: true });
-        whiteboardArea.addEventListener('touchend', (e) => {
-            if (touchStartY === null || e.changedTouches.length !== 1) return;
-            const dy = touchStartY - e.changedTouches[0].clientY;
-            touchStartY = null;
+        whiteboardArea.addEventListener('touchend', () => {
             touchLastY = null;
-            const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
-            const now = Date.now();
-            if (currentPageIndex === pages.length - 1 && atBottom && dy > 90 && now - autoAddCooldown > 900) {
-                autoAddCooldown = now;
-                addNewPage();
-                showToast('Added new page');
-            }
         }, { passive: true });
 
         function getStrokeBounds(s) {
@@ -856,8 +807,6 @@
             pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
             bgTemplateSelect.value = page.bg || 'grid';
             drawSelectionOverlay();
-            renderAdjacentPage(prevPagePeekWrap, prevPagePeekCanvas, prevPagePeekCtx, currentPageIndex - 1);
-            renderAdjacentPage(nextPagePeekWrap, nextPagePeekCanvas, nextPagePeekCtx, currentPageIndex + 1);
             renderPagesSidebar();
         }
 
@@ -866,40 +815,6 @@
             if (pageIndicator) pageIndicator.textContent = label;
             const stickyPageIndicator = document.getElementById('stickyPageIndicator');
             if (stickyPageIndicator) stickyPageIndicator.textContent = label;
-        }
-
-        function renderAdjacentPage(wrap, targetCanvas, targetCtx, idx) {
-            if (!wrap || !targetCanvas || !targetCtx) return;
-            if (idx < 0 || idx >= pages.length || !pages[idx]) {
-                wrap.classList.add('hidden');
-                return;
-            }
-            const p = pages[idx];
-            wrap.classList.remove('hidden');
-            // Match the exact full rendered dimensions of the main page so nothing is clipped
-            wrap.style.width = Math.round(p.width * currentScale) + 'px';
-            wrap.style.height = Math.round(p.height * currentScale) + 'px';
-            wrap.style.maxWidth = 'none';
-            targetCanvas.width = p.width;
-            targetCanvas.height = p.height;
-
-            drawBackgroundToContext(targetCtx, p.bg, p.width, p.height, p.pageColor || 'white');
-            const drawStrokes = () => {
-                p.strokes.forEach(s => drawStrokeToContext(targetCtx, s));
-            };
-
-            if (p.bgImage) {
-                const img = new Image();
-                img.onload = () => {
-                    const sc = Math.min(p.width / img.width, p.height / img.height);
-                    targetCtx.drawImage(img, (p.width - img.width * sc) / 2, (p.height - img.height * sc) / 2, img.width * sc, img.height * sc);
-                    drawStrokes();
-                };
-                img.onerror = drawStrokes;
-                img.src = p.bgImage;
-            } else {
-                drawStrokes();
-            }
         }
 
         // --- Pointer Events (Drawing + Laser + Text) ---
@@ -1435,29 +1350,13 @@
         });
 
         // --- Page Navigation ---
-        function navigateToPage(newIndex, hidePeeks = false) {
+        function navigateToPage(newIndex) {
             if (newIndex < 0 || newIndex >= pages.length) return;
             currentPageIndex = newIndex;
             selectedStrokeIndices = [];
             updatePageIndicators();
-            if (hidePeeks) {
-                if (prevPagePeekWrap) prevPagePeekWrap.classList.add('hidden');
-                if (nextPagePeekWrap) nextPagePeekWrap.classList.add('hidden');
-            }
             resizeCanvasFrame();
-            if (hidePeeks) {
-                if (prevPagePeekWrap) prevPagePeekWrap.classList.add('hidden');
-                if (nextPagePeekWrap) nextPagePeekWrap.classList.add('hidden');
-                whiteboardArea.scrollTop = 0;
-            } else {
-                whiteboardArea.scrollTop = Math.max(0, canvasWrapper.offsetTop - 16);
-            }
-        }
-
-        function addNewPage() {
-            const p = createEmptyPage(bgTemplateSelect.value, 'SAT');
-            pages.splice(currentPageIndex + 1, 0, p);
-            navigateToPage(currentPageIndex + 1, true);
+            whiteboardArea.scrollTop = 0;
         }
 
         function addNewPage() {
@@ -1470,8 +1369,7 @@
         document.getElementById('nextPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex + 1));
         document.getElementById('stickyPrevPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex - 1));
         document.getElementById('stickyNextPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex + 1));
-        if (prevPagePeekWrap) prevPagePeekWrap.addEventListener('click', () => navigateToPage(currentPageIndex - 1));
-        if (nextPagePeekWrap) nextPagePeekWrap.addEventListener('click', () => navigateToPage(currentPageIndex + 1));
+        document.getElementById('stickyAddPageBtn').addEventListener('click', addNewPage);
         document.getElementById('addPageBtn').addEventListener('click', addNewPage);
         document.getElementById('sidebarAddPageBtn').addEventListener('click', addNewPage);
         document.getElementById('deletePageBtn').addEventListener('click', () => {
