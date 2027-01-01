@@ -28,6 +28,10 @@
         #canvas-wrapper canvas {
             touch-action: none;
         }
+        /* Allow finger scrolling on the canvas when in Pen-only mode */
+        #canvas-wrapper.pen-scroll-mode canvas {
+            touch-action: pan-x pan-y;
+        }
         /* Smooth scrolling when zoomed in on tablet or desktop */
         #whiteboardArea {
             -webkit-overflow-scrolling: touch;
@@ -1321,6 +1325,7 @@
             fingerWriteToggleBtn.classList.toggle('bg-slate-100', !penOnly);
             fingerWriteToggleBtn.classList.toggle('text-slate-700', !penOnly);
             fingerWriteLabel.textContent = penOnly ? 'Pen' : 'Finger';
+            if (canvasWrapper) canvasWrapper.classList.toggle('pen-scroll-mode', penOnly);
         }
         if (fingerWriteToggleBtn) {
             fingerWriteToggleBtn.addEventListener('click', () => {
@@ -1817,6 +1822,20 @@
         // --- Init ---
         lucide.createIcons();
         setZenMode(true);
+        // On tablets/phones, browsers block native requestFullscreen() until a user tap.
+        // Auto-enter true native fullscreen on the user's very first tap if in Zen mode.
+        function tryNativeFullscreenOnFirstTap() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (!isFs && isZenFullscreen) {
+                const el = document.documentElement;
+                if (el.requestFullscreen) {
+                    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+                } else if (el.webkitRequestFullscreen) {
+                    try { el.webkitRequestFullscreen(); } catch (e) {}
+                }
+            }
+        }
+        window.addEventListener('pointerdown', tryNativeFullscreenOnFirstTap, { once: true });
         resizeCanvasFrame();
         connectRoomSync();
     </script>
