@@ -26,11 +26,7 @@
             color: #0f172a;
         }
         #canvas-wrapper canvas {
-            touch-action: none;
-        }
-        /* Allow finger scrolling on the canvas when in Pen-only mode */
-        #canvas-wrapper.pen-scroll-mode canvas {
-            touch-action: pan-x pan-y;
+            touch-action: pan-y;
         }
         /* Smooth scrolling when zoomed in on tablet or desktop */
         #whiteboardArea {
@@ -259,10 +255,6 @@
                         </svg>
                     </button>
                     <button data-tool="laser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Laser Pointer"><i data-lucide="sparkles" class="w-4 h-4"></i></button>
-                    <button id="fingerWriteToggleBtn" class="px-2 py-1.5 rounded-full bg-slate-900 text-white text-[10px] font-semibold flex items-center gap-0.5 transition shrink-0" title="Toggle Finger Write (Default: Pen Only)">
-                        <i id="fingerWriteIcon" data-lucide="pen-tool" class="w-3 h-3"></i>
-                        <span id="fingerWriteLabel">Pen</span>
-                    </button>
                     <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
                     <div class="flex flex-row items-center gap-1.5 shrink-0">
                         <button data-color="#38bdf8" class="color-swatch active w-5 h-5 rounded-full bg-[#38bdf8] transition" title="Sky Blue"></button>
@@ -869,15 +861,20 @@
             document.getElementById('pageColorSwatch').className = 'w-3 h-3 rounded-full border ' + (isDark ? 'bg-slate-900 border-slate-600' : 'bg-white border-slate-400');
             document.getElementById('pageColorLabel').textContent = isDark ? 'Black' : 'White';
 
-            pageIndicator.textContent = `${currentPageIndex + 1} / ${pages.length}`;
-            const stickyPageIndicator = document.getElementById('stickyPageIndicator');
-            if (stickyPageIndicator) stickyPageIndicator.textContent = `${currentPageIndex + 1} / ${pages.length}`;
+            updatePageIndicators();
             pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
             bgTemplateSelect.value = page.bg || 'grid';
             drawSelectionOverlay();
             renderAdjacentPage(prevPagePeekWrap, prevPagePeekCanvas, prevPagePeekCtx, currentPageIndex - 1);
             renderAdjacentPage(nextPagePeekWrap, nextPagePeekCanvas, nextPagePeekCtx, currentPageIndex + 1);
             renderPagesSidebar();
+        }
+
+        function updatePageIndicators() {
+            const label = `${currentPageIndex + 1} / ${pages.length}`;
+            if (pageIndicator) pageIndicator.textContent = label;
+            const stickyPageIndicator = document.getElementById('stickyPageIndicator');
+            if (stickyPageIndicator) stickyPageIndicator.textContent = label;
         }
 
         function renderAdjacentPage(wrap, targetCanvas, targetCtx, idx) {
@@ -1367,27 +1364,8 @@
         const selectLassoBtn = document.getElementById('selectLassoBtn');
         const selectRectBtn = document.getElementById('selectRectBtn');
 
-        // --- Finger Write Toggle (Default: Pen Only) ---
-        const fingerWriteToggleBtn = document.getElementById('fingerWriteToggleBtn');
-        const fingerWriteLabel = document.getElementById('fingerWriteLabel');
-        function updateFingerWriteUI() {
-            if (!fingerWriteToggleBtn || !fingerWriteLabel) return;
-            const penOnly = stylusOnly;
-            fingerWriteToggleBtn.classList.toggle('bg-slate-900', penOnly);
-            fingerWriteToggleBtn.classList.toggle('text-white', penOnly);
-            fingerWriteToggleBtn.classList.toggle('bg-slate-100', !penOnly);
-            fingerWriteToggleBtn.classList.toggle('text-slate-700', !penOnly);
-            fingerWriteLabel.textContent = penOnly ? 'Pen' : 'Finger';
-            if (canvasWrapper) canvasWrapper.classList.toggle('pen-scroll-mode', penOnly);
-        }
-        if (fingerWriteToggleBtn) {
-            fingerWriteToggleBtn.addEventListener('click', () => {
-                stylusOnly = !stylusOnly;
-                updateFingerWriteUI();
-                showToast(stylusOnly ? 'Pen write only (palm rejection ON)' : 'Finger write enabled');
-            });
-            updateFingerWriteUI();
-        }
+        // --- Finger Write Toggle (Removed: Stylus-only writing, Finger scrolls up/down) ---
+        stylusOnly = true;
 
         function updateSelectModeButtons() {
             const isLasso = selectShapeMode === 'lasso';
@@ -1525,8 +1503,10 @@
 
         // --- Page Navigation ---
         function navigateToPage(newIndex) {
-            if (newIndex < 0 || newIndex >= pages.length || newIndex === currentPageIndex) return;
+            if (newIndex < 0 || newIndex >= pages.length) return;
             currentPageIndex = newIndex;
+            selectedStrokeIndices = [];
+            updatePageIndicators();
             resizeCanvasFrame();
             whiteboardArea.scrollTop = Math.max(0, canvasWrapper.offsetTop - 16);
         }
