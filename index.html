@@ -148,11 +148,70 @@
         </aside>
 
         <!-- Main Whiteboard Area -->
-        <main id="whiteboardArea" class="flex-1 relative flex flex-col items-center p-2 sm:p-5 overflow-auto bg-[#f4f5f7] min-w-0 min-h-0">
-            <!-- Minimal Samsung Notes Page Title, Page Nav & Zoom Bar -->
-            <div class="sticky top-0 z-20 w-full max-w-4xl flex items-center justify-between gap-2 mb-2 px-2 py-1 bg-[#f4f5f7]/90 backdrop-blur-sm rounded-full shrink-0">
-                <input id="pageTitleInput" type="text" placeholder="Note title"
-                    class="min-w-0 flex-1 bg-transparent border-b border-transparent focus:border-slate-400 hover:border-slate-300/70 text-sm sm:text-base font-bold text-slate-800 px-1 py-0.5 outline-none transition" />
+        <main id="whiteboardArea" class="flex-1 relative flex flex-col items-center p-1 sm:p-2 overflow-auto bg-[#f4f5f7] min-w-0 min-h-0">
+            <!-- Top Row: Floating Tool Dock (left/center) + Page Nav Pill (right) -->
+            <div class="sticky top-0 z-20 w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1 py-1 bg-[#f4f5f7]/95 backdrop-blur-sm shrink-0">
+                <!-- Tool Dock (Moved to Top) -->
+                <div id="floatingToolDock" class="relative z-30 max-w-full flex flex-col items-start gap-1.5">
+                    <div class="flex flex-row items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-sm px-2 py-1 overflow-x-auto no-scrollbar max-w-[92vw]">
+                        <div id="toolbarDragHandle" class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing touch-none shrink-0" title="Drag to move toolbar">
+                            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                        </div>
+                        <button data-tool="select" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Select (Rectangle / Lasso)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+                        <button data-tool="pen" class="tool-btn active p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Pen"><i data-lucide="pen-tool" class="w-4 h-4"></i></button>
+                        <button data-tool="highlighter" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Highlighter"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
+                        <button data-tool="eraser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Eraser"><i data-lucide="eraser" class="w-4 h-4"></i></button>
+                        <button data-tool="line" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Line"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                        <button data-tool="rect" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Rectangle"><i data-lucide="square" class="w-4 h-4"></i></button>
+                        <button data-tool="circle" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Circle"><i data-lucide="circle" class="w-4 h-4"></i></button>
+                        <button data-tool="coord" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Coordinate Axes">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="3" x2="12" y2="21"></line>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <polyline points="9 6 12 3 15 6"></polyline>
+                                <polyline points="9 18 12 21 15 18"></polyline>
+                                <polyline points="6 9 3 12 6 15"></polyline>
+                                <polyline points="18 9 21 12 18 15"></polyline>
+                            </svg>
+                        </button>
+                        <button data-tool="pqline" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="1st Quadrant X-Y Axes (No Ticks/Labels)">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 4 6 18 20 18"></polyline>
+                                <polyline points="3 7 6 4 9 7"></polyline>
+                                <polyline points="17 15 20 18 17 21"></polyline>
+                            </svg>
+                        </button>
+                        <button data-tool="laser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Laser Pointer"><i data-lucide="sparkles" class="w-4 h-4"></i></button>
+                        <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
+                        <div class="flex flex-row items-center gap-1.5 shrink-0">
+                            <button data-color="#38bdf8" class="color-swatch active w-5 h-5 rounded-full bg-[#38bdf8] transition" title="Sky Blue"></button>
+                            <button data-color="#f43f5e" class="color-swatch w-5 h-5 rounded-full bg-[#f43f5e] transition" title="Coral Red"></button>
+                            <button data-color="#10b981" class="color-swatch w-5 h-5 rounded-full bg-[#10b981] transition" title="Emerald Green"></button>
+                            <button data-color="#f59e0b" class="color-swatch w-5 h-5 rounded-full bg-[#f59e0b] transition" title="Amber Gold"></button>
+                            <button data-color="#a78bfa" class="color-swatch w-5 h-5 rounded-full bg-[#a78bfa] transition" title="Violet"></button>
+                            <input id="customColorPicker" type="color" value="#38bdf8" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0" title="Custom Color" />
+                        </div>
+                        <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
+                        <input id="strokeWidthSlider" type="range" min="1" max="18" value="3" class="w-16 accent-slate-900 cursor-pointer mx-1 shrink-0" title="Stroke Width" />
+                        <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
+                        <button id="undoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Undo"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+                        <button id="redoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Redo"><i data-lucide="redo-2" class="w-4 h-4"></i></button>
+                        <button id="clearPageBtn" class="p-2 rounded-full text-red-500 hover:bg-red-50 transition shrink-0" title="Clear Page"><i data-lucide="trash" class="w-4 h-4"></i></button>
+                    </div>
+                    <!-- Select Mode Sub-Toolbar (Rectangle / Lasso) -->
+                    <div id="selectModeBar" class="hidden flex items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-lg px-2 py-1">
+                        <button id="selectRectBtn" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 transition" title="Rectangle Select">
+                            <i data-lucide="box-select" class="w-3.5 h-3.5"></i>
+                            <span>Rect</span>
+                        </button>
+                        <button id="selectLassoBtn" class="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 transition" title="Lasso Select">
+                            <i data-lucide="lasso" class="w-3.5 h-3.5"></i>
+                            <span>Lasso</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Page Nav Pill -->
                 <div class="flex items-center gap-0.5 bg-white border border-slate-200 rounded-full px-1.5 py-0.5 shadow-sm shrink-0">
                     <button id="stickyPrevPageBtn" class="p-1 rounded-full hover:bg-slate-100 text-slate-700 transition" title="Previous Page">
                         <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
@@ -168,7 +227,7 @@
             </div>
 
             <!-- Single Page Container -->
-            <div id="pagesContainer" class="w-full flex flex-col items-center gap-4 pb-24">
+            <div id="pagesContainer" class="w-full flex-1 flex flex-col items-center justify-center min-h-0">
                 <div id="canvas-wrapper" class="page-transition relative bg-white rounded-2xl shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-slate-200/70 overflow-hidden flex items-center justify-center shrink-0">
                     <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
                     <canvas id="mainCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
@@ -189,66 +248,6 @@
                 <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
                 <span>Calc</span>
             </button>
-
-            <!-- Floating Tool Dock (Default: Horizontal, Left-aligned) -->
-            <div id="floatingToolDock" class="fixed left-3 bottom-4 z-30 max-w-[94vw] flex flex-col items-start gap-2">
-                <!-- Select Mode Sub-Toolbar (Rectangle / Lasso) -->
-                <div id="selectModeBar" class="hidden flex items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-lg px-2 py-1">
-                    <button id="selectRectBtn" class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 transition" title="Rectangle Select">
-                        <i data-lucide="box-select" class="w-3.5 h-3.5"></i>
-                        <span>Rect</span>
-                    </button>
-                    <button id="selectLassoBtn" class="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-100 text-[11px] font-semibold flex items-center gap-1 transition" title="Lasso Select">
-                        <i data-lucide="lasso" class="w-3.5 h-3.5"></i>
-                        <span>Lasso</span>
-                    </button>
-                </div>
-                <div class="flex flex-row items-center gap-1 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-[0_12px_36px_rgba(15,23,42,0.14)] px-2.5 py-1.5 overflow-x-auto no-scrollbar max-w-[94vw]">
-                    <div id="toolbarDragHandle" class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing touch-none shrink-0" title="Drag to move toolbar">
-                        <i data-lucide="grip-vertical" class="w-4 h-4"></i>
-                    </div>
-                    <button data-tool="select" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Select (Rectangle / Lasso)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
-                    <button data-tool="pen" class="tool-btn active p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Pen"><i data-lucide="pen-tool" class="w-4 h-4"></i></button>
-                    <button data-tool="highlighter" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Highlighter"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
-                    <button data-tool="eraser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Eraser"><i data-lucide="eraser" class="w-4 h-4"></i></button>
-                    <button data-tool="line" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Line"><i data-lucide="minus" class="w-4 h-4"></i></button>
-                    <button data-tool="rect" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Rectangle"><i data-lucide="square" class="w-4 h-4"></i></button>
-                    <button data-tool="circle" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Circle"><i data-lucide="circle" class="w-4 h-4"></i></button>
-                    <button data-tool="coord" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Coordinate Axes">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="3" x2="12" y2="21"></line>
-                            <line x1="3" y1="12" x2="21" y2="12"></line>
-                            <polyline points="9 6 12 3 15 6"></polyline>
-                            <polyline points="9 18 12 21 15 18"></polyline>
-                            <polyline points="6 9 3 12 6 15"></polyline>
-                            <polyline points="18 9 21 12 18 15"></polyline>
-                        </svg>
-                    </button>
-                    <button data-tool="pqline" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="1st Quadrant X-Y Axes (No Ticks/Labels)">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 4 6 18 20 18"></polyline>
-                            <polyline points="3 7 6 4 9 7"></polyline>
-                            <polyline points="17 15 20 18 17 21"></polyline>
-                        </svg>
-                    </button>
-                    <button data-tool="laser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Laser Pointer"><i data-lucide="sparkles" class="w-4 h-4"></i></button>
-                    <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
-                    <div class="flex flex-row items-center gap-1.5 shrink-0">
-                        <button data-color="#38bdf8" class="color-swatch active w-5 h-5 rounded-full bg-[#38bdf8] transition" title="Sky Blue"></button>
-                        <button data-color="#f43f5e" class="color-swatch w-5 h-5 rounded-full bg-[#f43f5e] transition" title="Coral Red"></button>
-                        <button data-color="#10b981" class="color-swatch w-5 h-5 rounded-full bg-[#10b981] transition" title="Emerald Green"></button>
-                        <button data-color="#f59e0b" class="color-swatch w-5 h-5 rounded-full bg-[#f59e0b] transition" title="Amber Gold"></button>
-                        <button data-color="#a78bfa" class="color-swatch w-5 h-5 rounded-full bg-[#a78bfa] transition" title="Violet"></button>
-                        <input id="customColorPicker" type="color" value="#38bdf8" class="w-6 h-6 rounded-full cursor-pointer border-0 bg-transparent p-0" title="Custom Color" />
-                    </div>
-                    <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
-                    <input id="strokeWidthSlider" type="range" min="1" max="18" value="3" class="w-16 accent-slate-900 cursor-pointer mx-1 shrink-0" title="Stroke Width" />
-                    <div class="w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
-                    <button id="undoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Undo"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
-                    <button id="redoBtn" class="p-2 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0" title="Redo"><i data-lucide="redo-2" class="w-4 h-4"></i></button>
-                    <button id="clearPageBtn" class="p-2 rounded-full text-red-500 hover:bg-red-50 transition shrink-0" title="Clear Page"><i data-lucide="trash" class="w-4 h-4"></i></button>
-                </div>
-            </div>
         </main>
 
         <!-- Docked Right Calculator Drawer (Real TI-84 & Desmos) -->
@@ -406,11 +405,11 @@
             const page = pages[currentPageIndex];
             if (!page) return;
             const areaRect = whiteboardArea.getBoundingClientRect();
-            const availW = Math.max(300, areaRect.width - 40);
-            const availH = Math.max(300, areaRect.height - 120);
+            const availW = Math.max(300, areaRect.width - 16);
+            const availH = Math.max(300, areaRect.height - 64);
 
             if (zoomMode === 'fit') {
-                currentScale = Math.min(availW / page.width, availH / page.height, 1.2);
+                currentScale = Math.min(availW / page.width, availH / page.height, 2.0);
                 if (zoomLevelDisplay) zoomLevelDisplay.textContent = 'Fit';
             } else {
                 currentScale = zoomMode;
@@ -804,7 +803,7 @@
             document.getElementById('pageColorLabel').textContent = isDark ? 'Black' : 'White';
 
             updatePageIndicators();
-            pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
+            if (pageTitleInput) pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
             bgTemplateSelect.value = page.bg || 'grid';
             drawSelectionOverlay();
             renderPagesSidebar();
@@ -1394,23 +1393,8 @@
             broadcast({ type: 'syncState', pages, currentPageIndex });
             showToast(p.bg === 'blank' ? 'Page Template: Blank' : 'Page Template: Math Grid');
         });
-        pageTitleInput.addEventListener('input', () => { pages[currentPageIndex].title = pageTitleInput.value; renderPagesSidebar(); });
-
-        document.getElementById('togglePagesSidebarBtn').addEventListener('click', () => {
-            pagesSidebar.classList.toggle('hidden');
-            pagesSidebar.classList.toggle('flex');
-            setTimeout(resizeCanvasFrame, 50);
-        });
-
-        function renderPagesSidebar() {
-            pagesSidebarList.innerHTML = '';
-            pages.forEach((p, idx) => {
-                const row = document.createElement('button');
-                row.className = `w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between transition ${idx === currentPageIndex ? 'bg-slate-900 text-white font-bold' : 'hover:bg-slate-100 text-slate-700'}`;
-                row.innerHTML = `<span class="truncate">${p.title || 'Page ' + (idx + 1)}</span><span class="text-[9px] opacity-70 ml-1">${p.section}</span>`;
-                row.addEventListener('click', () => navigateToPage(idx));
-                pagesSidebarList.appendChild(row);
-            });
+        if (pageTitleInput) {
+            pageTitleInput.addEventListener('input', () => { pages[currentPageIndex].title = pageTitleInput.value; renderPagesSidebar(); });
         }
 
         // --- Upload Image / PDF ---
