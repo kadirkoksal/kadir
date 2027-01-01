@@ -222,11 +222,18 @@
                         <i data-lucide="grip-vertical" class="w-4 h-4"></i>
                     </div>
                     <button data-tool="select" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Select (Rectangle / Lasso)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+                    <button data-tool="pen" class="tool-btn active p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Pen"><i data-lucide="pen-tool" class="w-4 h-4"></i></button>
+                    <button data-tool="highlighter" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Highlighter"><i data-lucide="highlighter" class="w-4 h-4"></i></button>
+                    <button data-tool="eraser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Eraser"><i data-lucide="eraser" class="w-4 h-4"></i></button>
                     <button data-tool="line" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Line"><i data-lucide="minus" class="w-4 h-4"></i></button>
                     <button data-tool="rect" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Rectangle"><i data-lucide="square" class="w-4 h-4"></i></button>
                     <button data-tool="circle" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Circle"><i data-lucide="circle" class="w-4 h-4"></i></button>
                     <button data-tool="coord" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Coordinate Axes"><i data-lucide="crosshair" class="w-4 h-4"></i></button>
                     <button data-tool="laser" class="tool-btn p-2 rounded-full text-slate-700 hover:bg-slate-100 transition" title="Laser Pointer"><i data-lucide="sparkles" class="w-4 h-4"></i></button>
+                    <button id="fingerWriteToggleBtn" class="px-2.5 py-1.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 transition shrink-0" title="Toggle Finger Write (Default: Pen Only)">
+                        <i id="fingerWriteIcon" data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                        <span id="fingerWriteLabel">Pen</span>
+                    </button>
                     <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <button data-color="#38bdf8" class="color-swatch active w-5 h-5 rounded-full bg-[#38bdf8] transition" title="Sky Blue"></button>
@@ -350,7 +357,7 @@
         let currentTool = 'pen';
         let currentColor = '#38bdf8';
         let strokeWidth = 3;
-        let stylusOnly = false;
+        let stylusOnly = true; // Default: Pen write only
         let beautifyHandwriting = true;
         let zoomMode = 'fit';
         let currentScale = 1;
@@ -1303,6 +1310,27 @@
         const selectLassoBtn = document.getElementById('selectLassoBtn');
         const selectRectBtn = document.getElementById('selectRectBtn');
 
+        // --- Finger Write Toggle (Default: Pen Only) ---
+        const fingerWriteToggleBtn = document.getElementById('fingerWriteToggleBtn');
+        const fingerWriteLabel = document.getElementById('fingerWriteLabel');
+        function updateFingerWriteUI() {
+            if (!fingerWriteToggleBtn || !fingerWriteLabel) return;
+            const penOnly = stylusOnly;
+            fingerWriteToggleBtn.classList.toggle('bg-slate-900', penOnly);
+            fingerWriteToggleBtn.classList.toggle('text-white', penOnly);
+            fingerWriteToggleBtn.classList.toggle('bg-slate-100', !penOnly);
+            fingerWriteToggleBtn.classList.toggle('text-slate-700', !penOnly);
+            fingerWriteLabel.textContent = penOnly ? 'Pen' : 'Finger';
+        }
+        if (fingerWriteToggleBtn) {
+            fingerWriteToggleBtn.addEventListener('click', () => {
+                stylusOnly = !stylusOnly;
+                updateFingerWriteUI();
+                showToast(stylusOnly ? 'Pen write only (palm rejection ON)' : 'Finger write enabled');
+            });
+            updateFingerWriteUI();
+        }
+
         function updateSelectModeButtons() {
             const isLasso = selectShapeMode === 'lasso';
             selectRectBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ' + (!isLasso ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100');
@@ -1694,6 +1722,7 @@
 
         document.getElementById('calcBtn').addEventListener('click', toggleCalcDrawer);
         if (zenCalcBtn) zenCalcBtn.addEventListener('click', toggleCalcDrawer);
+
         document.getElementById('restartTi84Btn').addEventListener('click', () => {
             const frame = document.getElementById('ti84Frame');
             if (frame) {
@@ -1787,6 +1816,7 @@
 
         // --- Init ---
         lucide.createIcons();
+        setZenMode(true);
         resizeCanvasFrame();
         connectRoomSync();
     </script>
