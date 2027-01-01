@@ -1,4 +1,8 @@
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -171,15 +175,8 @@
                 </div>
             </div>
 
-            <!-- Continuous Vertical Scroll Pages Container -->
+            <!-- Single Page Container (Continuous Scrolling Removed) -->
             <div id="pagesContainer" class="w-full flex flex-col items-center gap-4 pb-24">
-                <div id="prevPagePeekWrap" class="hidden w-full max-w-4xl flex flex-col items-center opacity-90 cursor-pointer hover:opacity-100 transition" title="Tap to go to previous page">
-                    <div class="relative w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="prevPagePeekCanvas" class="w-full h-auto block"></canvas>
-                        <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Above — Tap to Open</span>
-                    </div>
-                </div>
-
                 <div id="canvas-wrapper" class="page-transition relative bg-white rounded-2xl shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-slate-200/70 overflow-hidden flex items-center justify-center shrink-0">
                     <canvas id="bgCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
                     <canvas id="mainCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
@@ -187,13 +184,6 @@
                     <canvas id="laserCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
                     <input id="floatingTextInput" type="text" placeholder="Type & press Enter"
                         class="hidden absolute z-20 bg-white/95 border border-blue-500 rounded-md px-2 py-1 text-slate-900 shadow-md outline-none min-w-[140px]" />
-                </div>
-
-                <div id="nextPagePeekWrap" class="hidden w-full max-w-4xl flex flex-col items-center opacity-90 cursor-pointer hover:opacity-100 transition" title="Tap to go to next page">
-                    <div class="relative w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                        <canvas id="nextPagePeekCanvas" class="w-full h-auto block"></canvas>
-                        <span class="absolute top-2 left-3 px-2.5 py-0.5 rounded-full bg-slate-900/70 text-white text-[10px] font-semibold backdrop-blur-sm">Page Below — Tap to Open</span>
-                    </div>
                 </div>
             </div>
 
@@ -356,12 +346,6 @@
 
         const roomCodeDisplay = document.getElementById('roomCodeDisplay');
         const pageIndicator = document.getElementById('pageIndicator');
-        const prevPagePeekWrap = document.getElementById('prevPagePeekWrap');
-        const prevPagePeekCanvas = document.getElementById('prevPagePeekCanvas');
-        const prevPagePeekCtx = prevPagePeekCanvas ? prevPagePeekCanvas.getContext('2d') : null;
-        const nextPagePeekWrap = document.getElementById('nextPagePeekWrap');
-        const nextPagePeekCanvas = document.getElementById('nextPagePeekCanvas');
-        const nextPagePeekCtx = nextPagePeekCanvas ? nextPagePeekCanvas.getContext('2d') : null;
         const pageTitleInput = document.getElementById('pageTitleInput');
         const bgTemplateSelect = document.getElementById('bgTemplateSelect');
         const zoomLevelDisplay = document.getElementById('zoomLevelDisplay');
@@ -378,7 +362,7 @@
         let currentTool = 'pen';
         let currentColor = '#38bdf8';
         let strokeWidth = 3;
-        let stylusOnly = true; // Default: Pen write only
+        let stylusOnly = true;
         let beautifyHandwriting = true;
         let zoomMode = 'fit';
         let currentScale = 1;
@@ -386,8 +370,8 @@
         let currentStroke = null;
         let laserTrail = [];
         let selectedStrokeIndices = [];
-        let selectShapeMode = 'rect'; // 'rect' | 'lasso'
-        let selectDragMode = null; // 'move' | 'resize' | 'lasso' | 'rect'
+        let selectShapeMode = 'rect';
+        let selectDragMode = null;
         let selectRegionPoints = [];
         let dragStartPt = null;
         let origStrokesSnapshot = null;
@@ -452,7 +436,6 @@
             canvasWrapper.style.width = dispW + 'px';
             canvasWrapper.style.height = dispH + 'px';
 
-            // When zoomed wider than the viewport, align left so horizontal scrolling reaches both edges
             const pagesContainer = document.getElementById('pagesContainer');
             if (pagesContainer) {
                 const isOverflowingX = dispW > availW;
@@ -485,9 +468,7 @@
             resizeCanvasFrame();
         });
 
-        // Ctrl/Cmd + wheel zoom, and scroll-down at bottom of last page to auto-add a new page
-        let autoAddCooldown = 0;
-        let wheelOverscroll = 0;
+        // Ctrl/Cmd + wheel zoom only (continuous scroll auto-add removed)
         whiteboardArea.addEventListener('wheel', (e) => {
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
@@ -496,45 +477,13 @@
                 resizeCanvasFrame();
                 return;
             }
-            // Normal vertical scrolling when zoomed in
             if (Math.abs(e.deltaY) > 0 && whiteboardArea.scrollHeight > whiteboardArea.clientHeight + 2) {
                 whiteboardArea.scrollTop += e.deltaY;
             }
             if (Math.abs(e.deltaX) > 0 && whiteboardArea.scrollWidth > whiteboardArea.clientWidth + 2) {
                 whiteboardArea.scrollLeft += e.deltaX;
             }
-            const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
-            if (currentPageIndex === pages.length - 1 && atBottom && e.deltaY > 0) {
-                wheelOverscroll += e.deltaY;
-                const now = Date.now();
-                if (wheelOverscroll > 180 && now - autoAddCooldown > 900) {
-                    autoAddCooldown = now;
-                    wheelOverscroll = 0;
-                    addNewPage();
-                    showToast('Added new page');
-                }
-            } else if (e.deltaY < 0) {
-                wheelOverscroll = 0;
-            }
         }, { passive: false });
-
-        // Touch pull-up at bottom of last page (for Samsung SM-P610 tablet)
-        let touchStartY = null;
-        whiteboardArea.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
-        }, { passive: true });
-        whiteboardArea.addEventListener('touchend', (e) => {
-            if (touchStartY === null || e.changedTouches.length !== 1) return;
-            const dy = touchStartY - e.changedTouches[0].clientY;
-            touchStartY = null;
-            const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
-            const now = Date.now();
-            if (currentPageIndex === pages.length - 1 && atBottom && dy > 90 && now - autoAddCooldown > 900) {
-                autoAddCooldown = now;
-                addNewPage();
-                showToast('Added new page');
-            }
-        }, { passive: true });
 
         function getStrokeBounds(s) {
             if (!s) return null;
@@ -633,7 +582,6 @@
             }
             if (currentTool !== 'select') return;
 
-            // Active lasso or rectangle selection marquee
             if (selectDragMode === 'lasso' && selectRegionPoints.length > 1) {
                 previewCtx.save();
                 previewCtx.beginPath();
@@ -676,7 +624,6 @@
             previewCtx.setLineDash([6, 4]);
             previewCtx.strokeRect(b.minX - pad, b.minY - pad, (b.maxX - b.minX) + pad * 2, (b.maxY - b.minY) + pad * 2);
             previewCtx.setLineDash([]);
-            // Bottom-right resize handle
             previewCtx.fillStyle = '#ffffff';
             previewCtx.strokeStyle = '#2563eb';
             previewCtx.lineWidth = 2.5;
@@ -694,21 +641,6 @@
             let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
             t = Math.max(0, Math.min(1, t));
             return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-        }
-
-        function hitTestStroke(s, px, py) {
-            if (!s || s.tool === 'eraser') return false;
-            const pad = 20;
-            if (s.tool === 'line') {
-                return distToSegment(px, py, s.x1, s.y1, s.x2, s.y2) <= pad;
-            }
-            if (s.tool === 'circle') {
-                const r = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
-                const d = Math.hypot(px - s.x1, py - s.y1);
-                return Math.abs(d - r) <= pad || d <= r;
-            }
-            const b = getStrokeBounds(s);
-            return b && px >= b.minX - pad && px <= b.maxX + pad && py >= b.minY - pad && py <= b.maxY + pad;
         }
 
         function drawStrokeToContext(ctx, s) {
@@ -756,7 +688,6 @@
                 const cy = yMin + h / 2;
                 const arrow = Math.max(8, Math.min(16, Math.min(w, h) * 0.08));
 
-                // Draw x-axis and y-axis
                 ctx.beginPath();
                 ctx.moveTo(xMin, cy);
                 ctx.lineTo(xMax, cy);
@@ -764,7 +695,6 @@
                 ctx.lineTo(cx, yMin);
                 ctx.stroke();
 
-                // Draw arrowheads
                 ctx.beginPath();
                 ctx.moveTo(xMax - arrow, cy - arrow * 0.6);
                 ctx.lineTo(xMax, cy);
@@ -788,19 +718,16 @@
                 const h = yMax - yMin;
                 const arrow = Math.max(8, Math.min(16, Math.min(w, h) * 0.1));
 
-                // Draw 1st quadrant L-shaped axes (origin at bottom-left, no ticks or labels)
                 ctx.beginPath();
                 ctx.moveTo(xMin, yMin);
                 ctx.lineTo(xMin, yMax);
                 ctx.lineTo(xMax, yMax);
                 ctx.stroke();
 
-                // Arrowhead on positive Y-axis (top)
                 ctx.beginPath();
                 ctx.moveTo(xMin - arrow * 0.6, yMin + arrow);
                 ctx.lineTo(xMin, yMin);
                 ctx.lineTo(xMin + arrow * 0.6, yMin + arrow);
-                // Arrowhead on positive X-axis (right)
                 ctx.moveTo(xMax - arrow, yMax - arrow * 0.6);
                 ctx.lineTo(xMax, yMax);
                 ctx.lineTo(xMax - arrow, yMax + arrow * 0.6);
@@ -865,8 +792,6 @@
             pageTitleInput.value = page.title || `Page ${currentPageIndex + 1}`;
             bgTemplateSelect.value = page.bg || 'grid';
             drawSelectionOverlay();
-            renderAdjacentPage(prevPagePeekWrap, prevPagePeekCanvas, prevPagePeekCtx, currentPageIndex - 1);
-            renderAdjacentPage(nextPagePeekWrap, nextPagePeekCanvas, nextPagePeekCtx, currentPageIndex + 1);
             renderPagesSidebar();
         }
 
@@ -875,37 +800,6 @@
             if (pageIndicator) pageIndicator.textContent = label;
             const stickyPageIndicator = document.getElementById('stickyPageIndicator');
             if (stickyPageIndicator) stickyPageIndicator.textContent = label;
-        }
-
-        function renderAdjacentPage(wrap, targetCanvas, targetCtx, idx) {
-            if (!wrap || !targetCanvas || !targetCtx) return;
-            if (idx < 0 || idx >= pages.length || !pages[idx]) {
-                wrap.classList.add('hidden');
-                return;
-            }
-            const p = pages[idx];
-            wrap.classList.remove('hidden');
-            wrap.style.maxWidth = canvasWrapper.style.width || '';
-            targetCanvas.width = p.width;
-            targetCanvas.height = p.height;
-
-            drawBackgroundToContext(targetCtx, p.bg, p.width, p.height, p.pageColor || 'white');
-            const drawStrokes = () => {
-                p.strokes.forEach(s => drawStrokeToContext(targetCtx, s));
-            };
-
-            if (p.bgImage) {
-                const img = new Image();
-                img.onload = () => {
-                    const sc = Math.min(p.width / img.width, p.height / img.height);
-                    targetCtx.drawImage(img, (p.width - img.width * sc) / 2, (p.height - img.height * sc) / 2, img.width * sc, img.height * sc);
-                    drawStrokes();
-                };
-                img.onerror = drawStrokes;
-                img.src = p.bgImage;
-            } else {
-                drawStrokes();
-            }
         }
 
         // --- Pointer Events (Drawing + Laser + Text) ---
@@ -933,6 +827,7 @@
         function finishStroke() {
             if (!isDrawing) return;
             isDrawing = false;
+            laserCanvas.style.touchAction = 'pan-y';
             if (currentTool === 'eraser') {
                 currentStroke = null;
                 previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
@@ -966,7 +861,6 @@
                         });
                     }
                 } else if (selectDragMode === 'move' || selectDragMode === 'resize') {
-                    // Move selected strokes above any older eraser marks so they aren't clipped
                     const selectedSet = new Set(selectedStrokeIndices);
                     const remaining = [];
                     const moved = [];
@@ -1005,12 +899,14 @@
 
         laserCanvas.addEventListener('pointerdown', (e) => {
             if (stylusOnly && e.pointerType === 'touch') return;
+            if (e.pointerType === 'pen' || e.pointerType === 'mouse') {
+                laserCanvas.style.touchAction = 'none';
+            }
             const pt = getCanvasPoint(e);
 
             if (currentTool === 'select') {
                 const page = pages[currentPageIndex];
                 const b = getSelectionBounds();
-                // 1) Check resize handle of current selection first
                 if (b && Math.hypot(pt.x - (b.maxX + 10), pt.y - (b.maxY + 10)) <= 24) {
                     saveUndoSnapshot();
                     selectDragMode = 'resize';
@@ -1021,7 +917,6 @@
                     laserCanvas.setPointerCapture(e.pointerId);
                     return;
                 }
-                // 2) Check dragging inside current selection bounding box
                 if (b && pt.x >= b.minX - 10 && pt.x <= b.maxX + 10 && pt.y >= b.minY - 10 && pt.y <= b.maxY + 10) {
                     saveUndoSnapshot();
                     selectDragMode = 'move';
@@ -1032,7 +927,6 @@
                     laserCanvas.setPointerCapture(e.pointerId);
                     return;
                 }
-                // 3) Start a new Lasso or Rectangle selection marquee
                 selectedStrokeIndices = [];
                 selectDragMode = selectShapeMode;
                 selectRegionPoints = selectShapeMode === 'rect' ? [pt, pt] : [pt];
@@ -1158,51 +1052,6 @@
                 }
                 return;
             }
-            if (!isDrawing) return;
-            if (stylusOnly && e.pointerType === 'touch') return;
-
-            if (currentTool === 'select' && selectDragMode && selectedStrokeIndex >= 0 && origStrokeSnapshot) {
-                const page = pages[currentPageIndex];
-                const dx = pt.x - dragStartPt.x;
-                const dy = pt.y - dragStartPt.y;
-                const s = JSON.parse(JSON.stringify(origStrokeSnapshot));
-                const ob = getStrokeBounds(origStrokeSnapshot);
-
-                if (selectDragMode === 'move') {
-                    if (s.tool === 'text') { s.x += dx; s.y += dy; }
-                    else if (s.tool === 'line' || s.tool === 'rect' || s.tool === 'circle' || s.tool === 'coord') {
-                        s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy;
-                    } else if (s.points) {
-                        s.points.forEach(p => { p.x += dx; p.y += dy; });
-                    }
-                } else if (selectDragMode === 'resize' && ob) {
-                    const ow = Math.max(10, ob.maxX - ob.minX);
-                    const oh = Math.max(10, ob.maxY - ob.minY);
-                    const sx = Math.max(0.2, (pt.x - ob.minX) / ow);
-                    const sy = Math.max(0.2, (pt.y - ob.minY) / oh);
-                    if (s.tool === 'circle') {
-                        const rOrig = Math.hypot(origStrokeSnapshot.x2 - origStrokeSnapshot.x1, origStrokeSnapshot.y2 - origStrokeSnapshot.y1);
-                        const newR = Math.max(10, Math.hypot(pt.x - origStrokeSnapshot.x1, pt.y - origStrokeSnapshot.y1));
-                        s.x2 = s.x1 + (origStrokeSnapshot.x2 - origStrokeSnapshot.x1) * (newR / rOrig);
-                        s.y2 = s.y1 + (origStrokeSnapshot.y2 - origStrokeSnapshot.y1) * (newR / rOrig);
-                    } else if (s.tool === 'line' || s.tool === 'rect' || s.tool === 'coord') {
-                        s.x1 = ob.minX + (origStrokeSnapshot.x1 - ob.minX) * sx;
-                        s.y1 = ob.minY + (origStrokeSnapshot.y1 - ob.minY) * sy;
-                        s.x2 = ob.minX + (origStrokeSnapshot.x2 - ob.minX) * sx;
-                        s.y2 = ob.minY + (origStrokeSnapshot.y2 - ob.minY) * sy;
-                    } else if (s.points) {
-                        s.points = origStrokeSnapshot.points.map(p => ({
-                            x: ob.minX + (p.x - ob.minX) * sx,
-                            y: ob.minY + (p.y - ob.minY) * sy
-                        }));
-                    }
-                }
-                page.strokes[selectedStrokeIndex] = s;
-                mainCtx.clearRect(0, 0, page.width, page.height);
-                page.strokes.forEach(st => drawStrokeToContext(mainCtx, st));
-                drawSelectionOverlay();
-                return;
-            }
 
             if (currentTool === 'laser') {
                 laserTrail.push({ x: pt.x, y: pt.y, t: Date.now() });
@@ -1235,7 +1084,6 @@
                 const s = page.strokes[i];
                 if (!s) continue;
                 const pad = r + Math.max(2, (s.width || 3) * 0.4);
-                // Freehand strokes: split out only the points inside the eraser circle
                 if (s.points && s.points.length && (s.tool === 'pen' || s.tool === 'highlighter')) {
                     let hit = false;
                     let chunk = [];
@@ -1258,8 +1106,7 @@
                         nextStrokes.push(s);
                     }
                 } else {
-                    // Shapes & text: remove only if touched by the eraser circle
-                    if (strokeIntersectsCircle(s, cx, cy, r)) {
+                    if (strokeIntersectsCircle(s, cx, cy, pad)) {
                         changed = true;
                     } else {
                         nextStrokes.push(s);
@@ -1270,7 +1117,7 @@
             return changed;
         }
 
-        function strokeIntersectsCircle(s, cx, cy, r) {
+        function strokeIntersectsCircle(s, cx, cy, pad) {
             if (!s) return false;
             if (s.tool === 'line') {
                 return distToSegment(cx, cy, s.x1, s.y1, s.x2, s.y2) <= pad;
@@ -1314,9 +1161,6 @@
             eraserCursorPt = null;
             if (currentTool === 'eraser') drawSelectionOverlay();
         });
-
-        laserCanvas.addEventListener('pointerup', finishStroke);
-        laserCanvas.addEventListener('pointercancel', finishStroke);
 
         floatingTextInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && floatingTextInput.value.trim()) {
@@ -1364,7 +1208,6 @@
         const selectLassoBtn = document.getElementById('selectLassoBtn');
         const selectRectBtn = document.getElementById('selectRectBtn');
 
-        // --- Finger Write Toggle (Removed: Stylus-only writing, Finger scrolls up/down) ---
         stylusOnly = true;
 
         function updateSelectModeButtons() {
@@ -1411,8 +1254,6 @@
             toolbarDragHandle.addEventListener('pointerup', stopDockDrag);
             toolbarDragHandle.addEventListener('pointercancel', stopDockDrag);
         }
-        selectLassoBtn.addEventListener('click', () => { selectShapeMode = 'lasso'; updateSelectModeButtons(); });
-        selectRectBtn.addEventListener('click', () => { selectShapeMode = 'rect'; updateSelectModeButtons(); });
 
         document.querySelectorAll('.tool-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1434,7 +1275,6 @@
             });
         });
 
-        // Allow Delete / Backspace to remove selected strokes
         window.addEventListener('keydown', (e) => {
             if (currentTool === 'select' && selectedStrokeIndices.length && (e.key === 'Delete' || e.key === 'Backspace')) {
                 const tag = document.activeElement && document.activeElement.tagName;
@@ -1521,8 +1361,6 @@
         document.getElementById('nextPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex + 1));
         document.getElementById('stickyPrevPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex - 1));
         document.getElementById('stickyNextPageBtn').addEventListener('click', () => navigateToPage(currentPageIndex + 1));
-        prevPagePeekWrap.addEventListener('click', () => navigateToPage(currentPageIndex - 1));
-        nextPagePeekWrap.addEventListener('click', () => navigateToPage(currentPageIndex + 1));
         document.getElementById('addPageBtn').addEventListener('click', addNewPage);
         document.getElementById('sidebarAddPageBtn').addEventListener('click', addNewPage);
         document.getElementById('fabAddPageBtn').addEventListener('click', addNewPage);
@@ -1681,7 +1519,7 @@
             showToast('PDF Downloaded!');
         });
 
-        // --- Full Screen Toggle (Samsung Tab S6 Lite / SM-P610 + Preview Fallback) ---
+        // --- Full Screen Toggle ---
         const topToolbar = document.getElementById('topToolbar');
         const fullscreenBtn = document.getElementById('fullscreenBtn');
         const fullscreenLabel = document.getElementById('fullscreenLabel');
@@ -1724,7 +1562,6 @@
                         await el.requestFullscreen({ navigationUI: 'hide' });
                         setZenMode(true);
                     } catch (e) {
-                        // Fallback when iframe or browser blocks native Fullscreen API
                         setZenMode(true);
                         showToast('Expanded to full screen');
                     }
@@ -1859,7 +1696,6 @@
         // --- Init ---
         lucide.createIcons();
         setZenMode(true);
-        // On tablets/phones, Chrome requires a click/touchend gesture to enter true native fullscreen.
         function tryNativeFullscreenOnGesture() {
             const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
             if (!isFs && isZenFullscreen) {
