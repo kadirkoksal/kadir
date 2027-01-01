@@ -515,15 +515,31 @@
             }
         }, { passive: false });
 
-        // Touch pull-up at bottom of last page to auto-add a new page
+        // Touch drag-to-scroll anywhere on the active canvas (keeps S Pen touch-action: none!)
+        // Plus pull-up at bottom of last page to auto-add a new page
         let touchStartY = null;
+        let touchLastY = null;
         whiteboardArea.addEventListener('touchstart', (e) => {
-            if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
+            if (e.touches.length === 1) {
+                touchStartY = e.touches[0].clientY;
+                touchLastY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        whiteboardArea.addEventListener('touchmove', (e) => {
+            if (touchLastY === null || e.touches.length !== 1) return;
+            const y = e.touches[0].clientY;
+            const dy = touchLastY - y;
+            touchLastY = y;
+            // Scroll the whiteboard container directly even when the finger starts on the canvas
+            if (whiteboardArea.scrollHeight > whiteboardArea.clientHeight + 2) {
+                whiteboardArea.scrollTop += dy;
+            }
         }, { passive: true });
         whiteboardArea.addEventListener('touchend', (e) => {
             if (touchStartY === null || e.changedTouches.length !== 1) return;
             const dy = touchStartY - e.changedTouches[0].clientY;
             touchStartY = null;
+            touchLastY = null;
             const atBottom = whiteboardArea.scrollTop + whiteboardArea.clientHeight >= whiteboardArea.scrollHeight - 6;
             const now = Date.now();
             if (currentPageIndex === pages.length - 1 && atBottom && dy > 90 && now - autoAddCooldown > 900) {
@@ -1753,22 +1769,43 @@
 
         function connectRoomSync() {
             if (typeof Peer === 'undefined') return;
+            // Skip PeerJS inside restricted sandboxes/iframes where WebSockets are blocked
+            try {
+                if (window.self !== window.top && location.protocol !== 'https:' && location.protocol !== 'http:') {
+                    setSyncStatus(false);
+                    return;
+                }
+            } catch (e) {
+                setSyncStatus(false);
+                return;
+            }
             if (peer) { try { peer.destroy(); } catch (e) {} }
             connections = [];
             setSyncStatus(false);
             const hostId = `kadir-studio-room-${roomCode}`;
-            peer = new Peer(hostId);
-            peer.on('open', () => peer.on('connection', (conn) => attachConnection(conn)));
-            peer.on('error', (err) => {
-                if (err.type === 'unavailable-id') {
-                    peer = new Peer();
-                    peer.on('open', () => {
-                        const conn = peer.connect(hostId, { reliable: true });
-                        attachConnection(conn);
-                        conn.on('open', () => conn.send({ type: 'requestState' }));
-                    });
-                }
-            });
+            try {
+                peer = new Peer(hostId);
+                peer.on('open', () => peer.on('connection', (conn) => attachConnection(conn)));
+                peer.on('error', (err) => {
+                    if (err.type === 'unavailable-id') {
+                        try {
+                            peer = new Peer();
+                            peer.on('open', () => {
+                                const conn = peer.connect(hostId, { reliable: true });
+                                attachConnection(conn);
+                                conn.on('open', () => conn.send({ type: 'requestState' }));
+                            });
+                        } catch (e) {
+                            setSyncStatus(false);
+                        }
+                    } else {
+                        setSyncStatus(false);
+                    }
+                });
+            } catch (e) {
+                // Gracefully stay in local/offline mode when WebSocket connections are disallowed
+                setSyncStatus(false);
+            }
         }
 
         // --- Init ---
